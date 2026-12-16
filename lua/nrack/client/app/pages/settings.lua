@@ -36,6 +36,15 @@ NRACK.App.RegisterPage("settings", { title = "Settings", icon = "settings", orde
             end })
     end)
 
+    if itemstore then
+        settingRow(r, "Pick up rack", "Puts the rack, with everything mounted and cabled inside, into your inventory. Cables to other racks are unplugged.", function(c)
+            NRUI.Btn(c, { text = "Pick up into inventory", dock = RIGHT, margin = { 0, 6, 0, 6 }, onClick = function()
+                NRUI.Confirm({ title = "Pick up this rack?", message = "Uncollected money is paid to you first and running contracts end. Drop it from your inventory to place it again.",
+                    confirmText = "Pick up", onConfirm = function() ctx.send("stow") timer.Simple(0.3, function() if not IsValid(ctx.rack) then NRACK.App.Close() end end) end })
+            end })
+        end)
+    end
+
     local k = NRUI.SectionPanel(parent, { title = "Keys and commands", dock = TOP })
     NRUI.KV(k, { dock = TOP, rows = {
         { "Open this app", "E on the rack" },

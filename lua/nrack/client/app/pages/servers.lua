@@ -153,13 +153,59 @@ local function builder(parent, ctx, d)
     if #k.errs > 0 then NRUI.Alert(parent, { kind = "bad", title = "Cannot apply yet", body = table.concat(k.errs, "\n"), dock = TOP, margin = { 0, 0, 0, 12 } }) end
     if #k.warns > 0 then NRUI.Alert(parent, { kind = "warn", title = "Check before applying", body = table.concat(k.warns, "\n"), dock = TOP, margin = { 0, 0, 0, 12 } }) end
 
-    -- slots (left) and parts (right)
-    local cols = NRUI.Columns(parent, { widths = { .45, 0 } })
-    local left, right = cols[1], cols[2]
+    -- part picker and the slot groups, spread over two columns so neither runs much longer than the other
+    local cols = NRUI.Columns(parent, { widths = { .5, 0 } })
+    local hL, hR = 0, 0
+    local function column(h) if hL <= hR then hL = hL + h return cols[1] end hR = hR + h return cols[2] end
+
+    local bulk = pg.bulk or "one"
+    local arrT = b.parts[t]
+    local empty = sl[t] - #arrT
+    local parts = {}
+    for key in pairs(NRACK.Parts[t].items) do local p = NRACK.Part(t, key) p.key = key parts[#parts + 1] = p end
+    table.SortByMember(parts, "price", true)
+    hR = 150 + #parts * 40 -- the picker goes first, top right, next to the slots
+    local pick = NRUI.SectionPanel(cols[2], { title = NRACK.Parts[t].label .. (bulk == "one" and (" " .. i) or ""), flush = true, dock = TOP, margin = { 0, 0, 0, 12 }, right = function(h)
+        if cur and bulk == "one" then NRUI.Btn(h, { text = "Remove", small = true, dock = RIGHT, margin = { 8, 0, 0, 0 }, onClick = function() table.remove(b.parts[t], i) ctx.refresh() end }) end
+        NRUI.Text(h, { text = bulk == "one" and (cur and ("Fitted: " .. NRACK.Part(t, cur).name) or "Empty slot") or (#arrT .. " of " .. sl[t] .. " fitted"), size = "small", color = "textDim", dock = RIGHT }):SizeToContentsX()
+    end })
+    -- bulk: fit the clicked part to this slot, to every empty slot of this kind, or to all of them
+    if sl[t] > 1 then
+        local m = NRUI.Blank(pick) m:Dock(TOP) m:DockMargin(s(16), 0, s(16), s(10)) m:SetTall(s(36))
+        NRUI.Segmented(m, { dock = LEFT, value = bulk, options = { { "one", "This slot" }, { "empty", "Empty (" .. empty .. ")" }, { "all", "All " .. sl[t] } },
+            onChange = function(v) pg.bulk = v ctx.refresh() end })
+    end
+    NRUI.Table(pick, { dock = TOP, rows = parts, key = function(p) return p.key end, selectedKey = bulk == "one" and cur or nil,
+        onSelect = function(p)
+            local arr = b.parts[t]
+            if bulk == "empty" then for n = #arr + 1, sl[t] do arr[n] = p.key end
+            elseif bulk == "all" then for n = 1, sl[t] do arr[n] = p.key end
+            else arr[math.min(i, #arr + 1)] = p.key end
+            ctx.refresh()
+        end,
+        columns = {
+            { "Part", "name" },
+            { "Value", function(p) return valText(t, p.v) end, align = "r", width = 90 },
+            { "Power", function(p) return p.w > 0 and Fmt.w(p.w) or "—" end, align = "r", width = 70 },
+            { "Efficiency", function(p) return EFF[t] and string.format("%.1f W/%s", p.w / p.v, EFF[t]) or "—" end, width = 110 },
+            { "Price", function(p) local n = spare(ctx, t, p.key) return n > 0 and ("Stored: " .. n) or Fmt.money(NRACK.Price(p.key)) end, align = "r", width = 90 },
+            { "", function(p)
+                if bulk == "empty" then return { empty > 0 and ("Fill " .. empty) or "Full", empty > 0 and NRUI.Theme.Color.primaryText or "textMuted" } end
+                if bulk == "all" then return { "Fit " .. sl[t], NRUI.Theme.Color.primaryText } end
+                return p.key == cur and { "Fitted", "good" } or { cur and "Swap" or "Fit", NRUI.Theme.Color.primaryText }
+            end, align = "r", width = 70 },
+        } })
+    NRUI.Text(pick, { text = bulk == "one" and "Click a part to fit it. Removed parts go to storage; parts in storage are fitted for free."
+        or "Click a part to fit it to " .. (bulk == "empty" and "every empty " or "every ") .. NRACK.Parts[t].label:lower() .. " slot. Nothing is bought until you press Apply.",
+        size = "small", color = "textDim", wrap = true, dock = TOP, margin = { 16, 10, 16, 14 } })
+
     for _, x in ipairs(TYPES) do
         if (sl[x] or 0) > 0 then
             local arr = b.parts[x]
-            local grp = NRUI.SectionPanel(left, { title = NRACK.Parts[x].label, flush = true, dock = TOP, margin = { 0, 0, 0, 12 }, right = function(h)
+            local nRows = math.min(#arr + 1, sl[x])
+            local host = column(70 + nRows * 46 + (x == "psu" and sl.psu > 1 and 90 or 0) + (sl[x] - #arr - 1 > 0 and 30 or 0))
+            local grp = NRUI.SectionPanel(host, { title = NRACK.Parts[x].label, flush = true, dock = TOP, margin = { 0, 0, 0, 12 }, right = function(h)
+                if #arr > 0 then NRUI.Btn(h, { text = "Remove all", small = true, kind = "ghost", dock = RIGHT, margin = { 8, 0, 0, 0 }, onClick = function() b.parts[x] = {} ctx.refresh() end }) end
                 NRUI.Text(h, { text = #arr .. " of " .. sl[x] .. " fitted", size = "small", color = "textDim", dock = RIGHT }):SizeToContentsX()
             end })
             if x == "psu" and sl.psu > 1 then
@@ -168,37 +214,18 @@ local function builder(parent, ctx, d)
                 NRUI.Text(grp, { text = MODE_TEXT[b.psuMode], size = "small", color = "textDim", wrap = true, dock = TOP, margin = { 16, 0, 16, 8 } })
             end
             local rows = {}
-            for n = 1, math.min(#arr + 1, sl[x]) do rows[#rows + 1] = { t = x, i = n, key = arr[n] } end
+            for n = 1, nRows do rows[#rows + 1] = { t = x, i = n, key = arr[n] } end
             NRUI.Table(grp, { dock = TOP, rowTall = 46, rows = rows, key = function(r) return r.t .. r.i end, selectedKey = t .. i,
                 onSelect = function(r) pg.slot = { t = r.t, i = r.i } ctx.refresh() end,
                 columns = {
                     { "Slot", function(r) return { NRACK.Parts[r.t].label .. " " .. r.i, "textDim" } end, width = 130 },
                     { "Part", function(r) return r.key and NRACK.Part(r.t, r.key).name or { "Empty", NRUI.Theme.Color.textMuted } end },
                     { "", function(r) return r.key ~= (d.parts[r.t] or {})[r.i] and { "Changed", NRUI.Theme.Color.primaryText } or "" end, width = 80 },
-                    { "Value", function(r) return r.key and valText(r.t, NRACK.Part(r.t, r.key).v) or "" end, align = "r", width = 110 },
+                    { "Value", function(r) return r.key and valText(r.t, NRACK.Part(r.t, r.key).v) or "" end, align = "r", width = 90 },
                 } })
             if sl[x] - #arr - 1 > 0 then NRUI.Text(grp, { text = (sl[x] - #arr - 1) .. " more empty", size = "small", color = "textMuted", dock = TOP, margin = { 16, 6, 16, 12 } }) end
         end
     end
-
-    local pick = NRUI.SectionPanel(right, { title = NRACK.Parts[t].label .. " " .. i, flush = true, dock = TOP, right = function(h)
-        if cur then NRUI.Btn(h, { text = "Remove", small = true, dock = RIGHT, margin = { 8, 0, 0, 0 }, onClick = function() table.remove(b.parts[t], i) ctx.refresh() end }) end
-        NRUI.Text(h, { text = cur and ("Fitted: " .. NRACK.Part(t, cur).name) or "Empty slot", size = "small", color = "textDim", dock = RIGHT }):SizeToContentsX()
-    end })
-    local parts = {}
-    for key in pairs(NRACK.Parts[t].items) do local p = NRACK.Part(t, key) p.key = key parts[#parts + 1] = p end
-    table.SortByMember(parts, "price", true)
-    NRUI.Table(pick, { dock = TOP, rows = parts, key = function(p) return p.key end, selectedKey = cur,
-        onSelect = function(p) b.parts[t][i] = p.key ctx.refresh() end,
-        columns = {
-            { "Part", "name" },
-            { "Value", function(p) return valText(t, p.v) end, align = "r", width = 90 },
-            { "Power", function(p) return p.w > 0 and Fmt.w(p.w) or "—" end, align = "r", width = 70 },
-            { "Efficiency", function(p) return EFF[t] and string.format("%.1f W/%s", p.w / p.v, EFF[t]) or "—" end, width = 110 },
-            { "Price", function(p) local n = spare(ctx, t, p.key) return n > 0 and ("Stored: " .. n) or Fmt.money(NRACK.Price(p.key)) end, align = "r", width = 90 },
-            { "", function(p) return p.key == cur and { "Fitted", "good" } or { cur and "Swap" or "Fit", NRUI.Theme.Color.primaryText } end, align = "r", width = 60 },
-        } })
-    NRUI.Text(pick, { text = "Click a part to fit it. Removed parts go to storage; parts in storage are fitted for free.", size = "small", color = "textDim", wrap = true, dock = TOP, margin = { 16, 10, 16, 14 } })
 end
 
 NRACK.App.RegisterPage("servers", { title = "Servers", icon = "servers", order = 30, build = function(parent, ctx)

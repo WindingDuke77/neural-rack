@@ -9,6 +9,7 @@ function ENT:SetupDataTables()
     self:NetworkVar("String", 0, "Def")
     self:NetworkVar("String", 1, "Label")
     self:NetworkVar("String", 2, "Nics")          -- comma list of fitted network card keys, for drawing their ports
+    self:NetworkVar("String", 3, "Wans")          -- gateways with wanPorts: built-in ports set to WAN ("1,4"); "" = catalogue default
     self:NetworkVar("Entity", 0, "Rack")
     self:NetworkVar("Entity", 1, "owning_ent")    -- DarkRP
     self:NetworkVar("Entity", 2, "SnapRack")      -- rack it would snap into if let go now

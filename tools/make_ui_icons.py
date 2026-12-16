@@ -1,6 +1,7 @@
 """Neural Rack app icons: thin rounded line icons (UniFi-console style) as white-on-transparent PNGs.
 
-Run: python -I tools/make_ui_icons.py   ->   materials/nrack/ui/<name>.png (128 px) and <name>_64.png
+Run: python -I tools/make_ui_icons.py   ->   materials/nrack/ui/<name>.png (128 px) and <name>_<px>.png for each of SIZES
+(the app draws the file matching the on-screen size 1:1, so small icons stay sharp; keep SIZES in step with components.lua)
 Paths are SVG path data in a 24x24 box (commands M L H V C A Z, absolute and relative; no S/Q/T).
 """
 import math, os, re
@@ -8,6 +9,7 @@ from PIL import Image, ImageDraw
 
 STROKE = 1.75  # in 24-unit icon space
 SS = 8         # supersampling
+SIZES = (12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 36, 40, 48, 64)
 
 ICONS = {
     # nav
@@ -162,7 +164,13 @@ def main():
     os.makedirs(dst, exist_ok=True)
     for name, d in ICONS.items():
         render(d, 128).save(os.path.join(dst, name + ".png"))
-        render(d, 64).save(os.path.join(dst, name + "_64.png"))
+        for px in SIZES:
+            # GMod resizes non-power-of-two textures (blurring them), so the icon sits top-left in a 16/32/64 canvas
+            pot = 16
+            while pot < px: pot *= 2
+            canvas = Image.new("RGBA", (pot, pot), (255, 255, 255, 0))
+            canvas.paste(render(d, px), (0, 0))
+            canvas.save(os.path.join(dst, "%s_%d.png" % (name, px)))
     # self-check: every icon has ink and nothing touches the border (would mean a broken path)
     for name in ICONS:
         a = Image.open(os.path.join(dst, name + ".png")).getchannel("A")

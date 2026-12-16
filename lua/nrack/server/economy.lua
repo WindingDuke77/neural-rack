@@ -294,6 +294,31 @@ function Econ.EndContract(rack, nr, c, reason, owner)
     hook.Run("NRACK.ContractEnded", rack, c, reason)
 end
 
+-- Reputation belongs to the player, not the rack (saved in PData), so it survives a rack being picked up, destroyed,
+-- sold or replaced, and every rack of a player shares it. Pull before changing nr.rep, push after.
+local function repOf(ply)
+    if not ply.nrRep then
+        local r, x = tostring(ply:GetPData("nrack_rep", "")):match("^(%d+):(%d+)$")
+        ply.nrRep = r and { rep = tonumber(r), xp = tonumber(x) } or { fresh = true }
+    end
+    return ply.nrRep
+end
+local function realPlayer(ply) return IsValid(ply) and ply.GetPData and not ply:IsBot() end
+function Econ.PushRep(nr, ply)
+    if not realPlayer(ply) then return end
+    local p = repOf(ply)
+    if p.fresh or p.rep ~= nr.rep or p.xp ~= (nr.repXP or 0) then
+        p.fresh, p.rep, p.xp = nil, nr.rep, nr.repXP or 0
+        ply:SetPData("nrack_rep", p.rep .. ":" .. p.xp)
+    end
+end
+function Econ.PullRep(nr, ply)
+    if not realPlayer(ply) then return end
+    local p = repOf(ply)
+    if p.fresh then return Econ.PushRep(nr, ply) end -- first rack seen for this player: its reputation becomes theirs
+    nr.rep, nr.repXP = p.rep, p.xp
+end
+
 function Econ.Tick(rack, nr, state, R, owner, now, rnd)
     rnd = rnd or math.random
     local dt = Econ.TICK

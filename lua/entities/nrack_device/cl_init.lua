@@ -46,12 +46,12 @@ function ENT:DrawPorts(on, load)
     end
 end
 
--- Same bay grid as face() in design/app.js.
+-- Same bay grid as the drive cage in front_tex() in tools/build_models.py (cage 10.12-17.95 in, caddies from 10.2).
 function ENT:DrawDisks(d, h, on, load, disks)
     local n = d.slots.disk
     local cols = n > 8 and 6 or 4
     local rows = math.ceil(n / cols)
-    local bw, bh = 8.4 / cols, math.min(.9, (h - .4) / rows)
+    local bw, bh = (17.95 - 10.12 - 0.16) / cols, math.min(.9, (h - .4) / rows)
     local by = (h - rows * bh) / 2
     for i = 0, math.min(disks, n) - 1 do
         local x, y = 10.2 + (i % cols) * bw, by + math.floor(i / cols) * bh

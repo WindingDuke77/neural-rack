@@ -10,7 +10,7 @@ lua/nrack/
 Files listed in LOAD_FIRST load in that order; any other file in a folder loads after them, alphabetically.
 ]]
 NRACK = NRACK or {}
-NRACK.VERSION = "1.0.0"
+NRACK.VERSION = "1.1.0"
 
 local ROOT = "nrack/"
 local LOAD_FIRST = {

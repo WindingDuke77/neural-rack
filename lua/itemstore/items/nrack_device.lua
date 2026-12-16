@@ -18,6 +18,8 @@ function ITEM:SaveData(ent)
 end
 
 function ITEM:CanPickup(pl, ent)
+    -- a mounted device: crouch+E only when the config allows it (loose devices can always be picked up)
+    if IsValid(ent.GetRack and ent:GetRack()) and not NRACK.GetConfig("StowWithKey") then return false end
     local ok, why = NRACK.CanStow(pl, ent)
     if not ok then pl:ChatPrint("[Neural Rack] " .. why) end
     return ok

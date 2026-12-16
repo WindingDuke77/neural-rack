@@ -91,7 +91,10 @@ function A.cancelContract(ply, rack, nr, args)
     local c, i = findById(nr.contracts, str(args.id, 16))
     if not c then return false, "No such contract." end
     table.remove(nr.contracts, i)
+    local owner = NRACK.RackOwner(rack)
+    NRACK.Econ.PullRep(nr, owner)
     nr.rep, nr.repXP = math.max(0, nr.rep - 1), 0
+    NRACK.Econ.PushRep(nr, owner)
     NRACK.Econ.Log(nr, "warn", "Contract cancelled: " .. c.who)
     hook.Run("NRACK.ContractEnded", rack, c, "cancelled")
     return true, "Cancelled " .. c.who .. ". Reputation went down."
@@ -215,6 +218,39 @@ function A.rename(ply, rack, nr, args)
     if not n then return false, "Names are 1 to 32 characters." end
     rack:SetRackName(n)
     return true, "Renamed to " .. n .. "."
+end
+
+-- Gateways with wanPorts: turn a built-in port into a WAN or LAN port (args: ent, port, wan = true/false).
+function A.setPortRole(ply, rack, nr, args)
+    local e = devOf(rack, args.ent)
+    if not e then return false, "No such device." end
+    local def = e:DefT()
+    if not def.wanPorts then return false, def.name .. " has fixed WAN ports." end
+    local i = num(args.port, 1, e:BuiltInPorts())
+    if not i then return false, "Only the built-in ports can be WAN ports." end
+    if NRACK.CableAt(e, i) then return false, "Unplug the cable from that port first." end
+    local set, n = {}, 0
+    for _, p in ipairs(NRACK.EntPorts(e)) do if p.i <= e:BuiltInPorts() and p.kind == "wan" then set[p.i] = true end end
+    set[i] = args.wan == true or nil
+    local list = {}
+    for k in SortedPairs(set) do list[#list + 1] = k n = n + 1 end
+    if n == 0 then return false, "A gateway needs at least one WAN port." end
+    if n > def.wanPorts then return false, def.name .. " takes up to " .. def.wanPorts .. " WAN ports." end
+    e:SetWans(table.concat(list, ","))
+    rack:DevicesChanged()
+    return true, "Port " .. i .. " is now a " .. (args.wan and "WAN" or "LAN") .. " port."
+end
+
+-- Puts the whole rack into the player's ItemStore inventory (the Pick up button; crouch+E is off by default).
+function A.stow(ply, rack, nr)
+    if not ply.PickupItem then return false, "ItemStore is not installed on this server." end
+    local ok, why = NRACK.CanStow(ply, rack)
+    if not ok then return false, why end
+    rack.nrStowing = true
+    local done = ply:PickupItem(rack)
+    rack.nrStowing = nil
+    if not done then return false, "It does not fit in your inventory." end
+    return true, "Rack picked up. Drop it from your inventory to place it again."
 end
 
 function A.renameDevice(ply, rack, nr, args)

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+- 10 new devices: Gateway Plus, Core Router, Switch 16, Switch Pro 48, Aggregation Pro (32x 25G), Edge server, Dense server, AI server (6U, 8 GPUs), NAS Pro (16 bays) and UPS Pro.
+- WAN ports can be assigned on the Gateway Pro, Gateway Enterprise (up to 4) and Core Router (up to 6) from the Ports page.
+- Saved racks go into the owner's ItemStore inventory when they rejoin, instead of back into the world (`RestoreTo`). Wall ports and antennas are refunded.
+- Reputation belongs to the player and is kept when a rack is picked up, destroyed or replaced.
+- Crouch+E no longer picks racks up; use Pick up on the Settings page (`StowWithKey` turns the key back on).
+- Server builder: fit a part to one slot, every empty slot or all slots at once; slot groups use both columns.
+- New toasts and confirm dialog, sharp icons at every size, and no more shrink-and-grow when a page redraws.
+- Demo rack laid out like a real rack, with the status screen at eye level.
+- Fixed: cables of a rack dropped from the inventory not showing until the next cable change; drive lights not lining up with their trays; SFP tags covering port numbers.
+
 ## 1.0.0
 First release.
 - Racks (12U, 24U, 42U), 21 devices, servers built from parts, a cable tool with four cable types and 3D plugs.

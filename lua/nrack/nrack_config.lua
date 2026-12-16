@@ -117,8 +117,10 @@ NRACK.Config = {
     WorkshopContent = "",                           -- Steam Workshop ID of the Neural Rack content pack (models and materials).
                                                     -- Set it and players download the pack from the Workshop; leave "" to send
                                                     -- the files from this server instead (needs sv_downloadurl / FastDL to be quick)
-    SaveRacks = true,                               -- keep players' racks when they leave or the server restarts; they come back when the owner rejoins
-    AutosaveMinutes = 5,                            -- also save every this many minutes, so a crash loses little (0 = only on leave/shutdown)
+    SaveRacks = true,
+    RestoreTo = "inventory",                        -- where saved racks go when their owner rejoins: "inventory" (ItemStore; the spot may have been built on meanwhile) or "world" (back where they stood)                               -- keep players' racks when they leave or the server restarts; they come back when the owner rejoins
+    AutosaveMinutes = 5,
+    StowWithKey = false,                            -- ItemStore's crouch+E also picks racks (and mounted devices) up; off: only the app's Pick up button, so crouching at a low U never stows the rack                            -- also save every this many minutes, so a crash loses little (0 = only on leave/shutdown)
 }
 
 -- Drives the in-game editor. type: number | bool | string | jobs | groups | price
@@ -174,7 +176,9 @@ NRACK.ConfigSchema = {
     { key = "SpawnMenuAdminOnly", type = "bool", label = "Q menu items are admin only", category = "World", restart = true },
     { key = "FiberPoints", type = "string", options = { "both", "buy", "map" }, label = "Internet access", help = "buy: players buy wall ports. map: only the fiber points admins place. both.", category = "World", restart = true },
     { key = "WorkshopContent", type = "string", label = "Workshop content pack ID", help = "Players download the models from this Workshop item. Empty: sent from the server.", category = "World", restart = true },
+    { key = "RestoreTo", type = "string", options = { "inventory", "world" }, label = "Saved racks come back to", help = "inventory: the owner's ItemStore inventory, to place again (wall ports and antennas are refunded). world: where they stood. Without ItemStore always world.", category = "World" },
     { key = "SaveRacks", type = "bool", label = "Keep racks over restarts and when owners leave", help = "Saved racks come back when their owner rejoins.", category = "World" },
+    { key = "StowWithKey", type = "bool", label = "Crouch+E picks racks up (ItemStore)", help = "Off: racks only go into the inventory with the Pick up button in the rack app (Settings page).", category = "World" },
     { key = "AutosaveMinutes", type = "number", label = "Autosave every (minutes)", help = "0 = only when a player leaves or the server shuts down.", category = "World", min = 0, max = 120 },
     { key = "Prices", type = "price", label = "Item prices", category = "Prices" },
 }

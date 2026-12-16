@@ -18,6 +18,8 @@ function ITEM:SaveData(ent)
 end
 
 function ITEM:CanPickup(pl, ent)
+    -- crouch+E only when the config allows it; otherwise the app's Pick up button (A.stow sets nrStowing)
+    if not ent.nrStowing and not NRACK.GetConfig("StowWithKey") then return false end
     local ok, why = NRACK.CanStow(pl, ent)
     if not ok then pl:ChatPrint("[Neural Rack] " .. why) end
     return ok

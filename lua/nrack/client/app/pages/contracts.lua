@@ -111,7 +111,7 @@ local function activeView(P, H, ctx, S, R, pg, parent)
     bar:SetTall(P.sc(36))
     bar:DockMargin(0, P.sc(12), 0, 0)
     NRUI.Btn(bar, { text = "Cancel contract", kind = "danger", dock = LEFT, onClick = function()
-        NRUI.Confirm({ title = "Cancel " .. c.who .. "?", confirmText = "Cancel contract",
+        NRUI.Confirm({ title = "Cancel " .. c.who .. "?", confirmText = "Cancel contract", danger = true,
             message = "The contract ends now and stops paying. Penalty " .. P.money(c.penalty or 0) .. " from uncollected, and reputation drops from " .. rep .. " to " .. math.max(0, rep - 1) .. ".",
             onConfirm = function() ctx.send("cancelContract", { id = c.id }) end })
     end })

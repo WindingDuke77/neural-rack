@@ -150,7 +150,7 @@ local function details(col, ctx, levels)
     if srv then NRUI.Btn(btns, { text = "Edit parts", kind = "primary", dock = LEFT, margin = { 0, 0, 8, 0 }, onClick = function() ctx.go("servers", d.id) end }) end
     if def.ports then NRUI.Btn(btns, { text = "Ports", dock = LEFT, margin = { 0, 0, 8, 0 }, onClick = function() ctx.go("ports", d.id) end }) end
     NRUI.Btn(btns, { text = "Take out", dock = LEFT, onClick = function()
-        NRUI.Confirm({ title = "Take " .. (ctx.names[d.id] or def.name) .. " out?", confirmText = "Take out",
+        NRUI.Confirm({ title = "Take " .. (ctx.names[d.id] or def.name) .. " out?", confirmText = "Take out", danger = true,
             message = "It slides out onto the floor in front of the rack." .. (cs > 0 and (" " .. cs .. " contract" .. (cs > 1 and "s go" or " goes") .. " offline until it is back.") or ""),
             onConfirm = function() ctx.send("unmount", { dev = d.id }) end })
     end })

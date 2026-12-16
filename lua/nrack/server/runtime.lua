@@ -60,7 +60,7 @@ function NRACK.Snapshot(rack, racks)
             ents_[e], entNr[e] = id, nr
             nr.firmware[id] = nr.firmware[id] or { ver = "1.0.0", latest = "1.0.0", since = 0 }
             devs[#devs + 1] = { id = id, ent = e:EntIndex(), rack = r:EntIndex(), def = e:GetDef(), u = u, name = e:GetLabel() ~= "" and e:GetLabel() or nil,
-                parts = e.parts, psuMode = e.psuMode, prio = nr.prio[id] or "normal", stp = nr.stp[id], hp = e:GetNW2Int("nrHP", -1) }   -- stp: false = turned off; nil = default (on if managed)
+                parts = e.parts, wans = e:GetWans() ~= "" and e:GetWans() or nil, psuMode = e.psuMode, prio = nr.prio[id] or "normal", stp = nr.stp[id], hp = e:GetNW2Int("nrHP", -1) }   -- stp: false = turned off; nil = default (on if managed)
             if many and nr.breaker then restarting[id] = true end
         end
         for _, c in ipairs(nr.contracts) do contracts[#contracts + 1] = c end
@@ -195,7 +195,9 @@ function NRACK.Evaluate(rack, doEconomy)
     if doEconomy and owner then
         local view, Rv = NRACK.RackView(rack, state, R, real)
         local was = nr.breaker
+        Econ.PullRep(nr, owner)
         Econ.Tick(rack, nr, view, Rv, owner, CurTime())
+        Econ.PushRep(nr, owner)
         if nr.breaker ~= was then
             if #racks == 1 then state.breaker = nr.breaker
             else for _, d in ipairs(view.devs) do if nr.breaker then state.restarting[d.id] = true elseif not nr.restarting[d.id] and not nr.shed[d.id] then state.restarting[d.id] = nil end end end
@@ -229,7 +231,7 @@ end
 local function payload(rack)
     local nr, state, R = rack.nr, rack.nrState, rack.nrR
     local devs = {}
-    for i, d in ipairs(state.devs) do devs[i] = { id = d.id, ent = d.ent, def = d.def, u = d.u, name = d.name, hp = d.hp, parts = d.parts, psuMode = d.psuMode, prio = d.prio, running = H.running(state, d), problem = H.startProblem(state, d), load = H.cpuLoad(state, d),
+    for i, d in ipairs(state.devs) do devs[i] = { id = d.id, ent = d.ent, def = d.def, u = d.u, name = d.name, hp = d.hp, parts = d.parts, wans = d.wans, psuMode = d.psuMode, prio = d.prio, running = H.running(state, d), problem = H.startProblem(state, d), load = H.cpuLoad(state, d),
         wear = nr.wear and nr.wear[d.id], failed = nr.failed and nr.failed[d.id],
         managed = NRACK.Defs[d.def].stp or false, stp = (NRACK.Defs[d.def].stp and d.stp ~= false) or false } end
     local contracts = {}

@@ -10,7 +10,7 @@ local function portEnt(e) return IsValid(e) and PORT_CLASS[e:GetClass()] or fals
 -- Ports of any cable-able entity.
 function NRACK.EntPorts(e)
     if not portEnt(e) then return {} end
-    if e:GetClass() == "nrack_device" then return e.DefT and e:DefT() and NRACK.Ports(e:GetDef(), e:NicList()) or {} end
+    if e:GetClass() == "nrack_device" then return e.DefT and e:DefT() and NRACK.Ports(e:GetDef(), e:NicList(), e:GetWans()) or {} end
     return NRACK.Ports(e.NrackDef or (e:GetClass() == "nrack_wallport" and "wall" or "ant"), {})
 end
 

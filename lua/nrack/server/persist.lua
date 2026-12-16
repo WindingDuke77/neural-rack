@@ -1,11 +1,14 @@
 -- Keeps players' racks over server restarts and while they are away (config SaveRacks).
 -- One file per player, data/nrack/saved/<steamid64>.json: racks (server/itemstore.lua PackRack plus position, money and
 -- contracts), wall ports and antennas, loose devices, and the cables between racks and to the wall ports / antennas.
--- Saved on leave, on shutdown and every AutosaveMinutes; restored when the owner next joins.
+-- Saved on leave, on shutdown and every AutosaveMinutes. When the owner next joins they go into their ItemStore inventory
+-- (config RestoreTo "inventory", the default: the spot may have been built on meanwhile), or back where they stood ("world",
+-- also used when ItemStore is not installed).
 NRACK = NRACK or {}
 local DIR = "nrack/saved"
 local function cfg(k, d) local v = NRACK.GetConfig(k) if v == nil then return d end return v end
 local function path(sid) return DIR .. "/" .. sid .. ".json" end
+local function leftPath(sid) return DIR .. "/" .. sid .. "_left.json" end -- did not fit in the inventory: autosaves never overwrite it
 -- A player's SteamID64, remembered while valid: during server shutdown it reads "0", which would lose the save.
 local function sidOf(ply)
     local s = ply:SteamID64()
@@ -108,12 +111,66 @@ local function setOwner(e, ply)
     e:SetCreator(ply)
 end
 
+-- Puts saved racks and loose devices into ply's inventory (bank when that is full). Uncollected money is paid out and
+-- wall ports / 5G antennas are refunded (they are not inventory items); cables between racks are not kept. What does not
+-- fit stays saved for the next join. Returns racks stored, devices stored, money paid, items left over.
+function NRACK.RestoreToInventory(ply, data)
+    local left = { racks = {}, exts = {}, loose = {}, cables = {}, points = {} }
+    local racks, devs, paid = 0, 0, 0
+    local function put(item)
+        for _, con in ipairs({ ply.Inventory, ply.BankLoaded and ply.Bank or false }) do
+            if con and con:CanFit(item) and con:AddItem(item) then return true end
+        end
+    end
+    for _, pack in ipairs(data.racks or {}) do
+        local nr = pack.nr or {}
+        local item = itemstore.Item("nrack_rack")
+        pack.pos, pack.ang, pack.oldIds = nil, nil, nil
+        item:SetData("Rack", pack)
+        item:SetData("Title", (pack.size or 42) .. "U rack: " .. (pack.name or "Rack") .. " (" .. #(pack.devs or {}) .. " devices)")
+        item:SetModel("models/nrack/rack_" .. (pack.size or 42) .. "u.mdl")
+        if put(item) then
+            -- settled like a stowed rack: money paid out, contracts end (the item keeps everything else)
+            paid, racks = paid + math.floor(nr.uncollected or 0), racks + 1
+            nr.uncollected, nr.contracts, nr.breaker = nil, nil, nil
+        else
+            left.racks[#left.racks + 1] = pack
+        end
+    end
+    for _, dv in ipairs(data.loose or {}) do
+        local d = NRACK.Defs[dv.def]
+        if d then
+            dv.pos, dv.ang = nil, nil
+            local item = itemstore.Item("nrack_device")
+            item:SetData("Device", dv)
+            item:SetData("Title", ((dv.label and dv.label ~= "") and dv.label or d.name) .. " (" .. d.u .. "U)")
+            item:SetModel("models/nrack/dev_" .. d.u .. "u.mdl")
+            if put(item) then devs = devs + 1 else left.loose[#left.loose + 1] = dv end
+        end
+    end
+    for _, x in ipairs(data.exts or {}) do paid = paid + (NRACK.Price(x.class == "nrack_wallport" and "wall" or "ant") or 0) end
+    if paid > 0 then NRACK.Econ.Give(ply, paid) end
+    if ply.QueueInventorySave then ply:QueueInventorySave() end
+    local nLeft = #left.racks + #left.loose
+    if nLeft > 0 then file.CreateDir(DIR) file.Write(leftPath(sidOf(ply)), util.TableToJSON(plain(left))) end
+    return racks, devs, paid, nLeft
+end
+
 function NRACK.RestoreOwner(ply)
     local sid = sidOf(ply)
     local raw = sid and file.Read(path(sid), "DATA")
     local data = raw and util.JSONToTable(raw)
+    -- items that did not fit in the inventory last time come along too
+    local rawLeft = sid and file.Read(leftPath(sid), "DATA")
+    local extra = rawLeft and util.JSONToTable(rawLeft)
+    if extra then
+        data = data or { racks = {}, exts = {}, loose = {}, cables = {}, points = {} }
+        for _, k in ipairs({ "racks", "loose" }) do data[k] = data[k] or {} for _, x in ipairs(extra[k] or {}) do data[k][#data[k] + 1] = x end end
+        file.Delete(leftPath(sid))
+    end
     if not data then return false end
     file.Delete(path(sid))
+    if itemstore and cfg("RestoreTo", "inventory") ~= "world" then return "inventory", NRACK.RestoreToInventory(ply, data) end
     local made = { rack = {}, ext = {}, loose = {}, point = {} }
     for i, p in ipairs(data.points or {}) do
         local pos = toVec(p)
@@ -126,7 +183,7 @@ function NRACK.RestoreOwner(ply)
         local phys = e:GetPhysicsObject() if IsValid(phys) then phys:EnableMotion(false) end
         made.ext[i] = e
     end
-    for i, x in ipairs(data.loose or {}) do made.loose[i] = NRACK.SpawnDevice(x, toVec(x.pos), toAng(x.ang), ply) end
+    for i, x in ipairs(data.loose or {}) do made.loose[i] = NRACK.SpawnDevice(x, x.pos and toVec(x.pos) or ply:GetPos() + ply:GetForward() * 40 + Vector(0, 0, 20 + i * 8), x.ang and toAng(x.ang) or Angle(), ply) end
     local pending = #(data.racks or {})
     local function finish()
         local function ent(w) return w[1] == "rack" and made.rack[w[2]] and made.rack[w[2]][w[3]] or w[1] ~= "rack" and made[w[1]][w[2]] end
@@ -146,7 +203,8 @@ function NRACK.RestoreOwner(ply)
     for i, pack in ipairs(data.racks or {}) do
         local rack = ents.Create("nrack_rack")
         rack:SetSize(pack.size or 42)
-        rack:SetPos(toVec(pack.pos)) rack:SetAngles(toAng(pack.ang))
+        -- a leftover from an inventory restore has no position: in front of the owner
+        rack:SetPos(pack.pos and toVec(pack.pos) or ply:GetPos() + ply:GetForward() * (60 + i * 30)) rack:SetAngles(pack.ang and toAng(pack.ang) or Angle(0, ply:EyeAngles().y + 180, 0))
         rack:Spawn()
         setOwner(rack, ply)
         if pack.name then rack:SetRackName(pack.name) end
@@ -166,18 +224,39 @@ function NRACK.RestoreOwner(ply)
         end)
     end
     if pending == 0 then finish() end
-    return true, #(data.racks or {})
+    return "world", #(data.racks or {})
 end
 
 hook.Add("PlayerDisconnected", "nrack_persist", function(ply) NRACK.SaveOwner(ply, true) end)
 hook.Add("ShutDown", "nrack_persist", function() for _, ply in ipairs(player.GetHumans()) do NRACK.SaveOwner(ply, false) end end)
+local function plural(n, word) return n .. " " .. word .. (n == 1 and "" or "s") end
 hook.Add("PlayerInitialSpawn", "nrack_persist", function(ply)
-    sidOf(ply)
-    timer.Simple(5, function()
-        if not IsValid(ply) or not cfg("SaveRacks", true) then return end
-        for _, rack in ipairs(ents.FindByClass("nrack_rack")) do if owns(ply, rack) then return end end -- already has racks out
-        local ok, n = NRACK.RestoreOwner(ply)
-        if ok and NRACK.Toast then NRACK.Toast(ply, "success", "Your racks are back", n .. " rack" .. (n == 1 and "" or "s") .. " restored where you left " .. (n == 1 and "it" or "them") .. ".") end
+    local sid = sidOf(ply)
+    if not sid then return end
+    local tries = 0
+    -- every 2 s until the player's ItemStore inventory has loaded (adding items before that would be overwritten)
+    timer.Create("nrack_restore_" .. sid, 2, 0, function()
+        tries = tries + 1
+        if not IsValid(ply) or not cfg("SaveRacks", true) or tries > 60 then timer.Remove("nrack_restore_" .. sid) return end
+        if tries < 3 then return end -- let the player finish spawning
+        if itemstore and cfg("RestoreTo", "inventory") ~= "world" and not (ply.Inventory and ply.InventoryLoaded) then return end
+        timer.Remove("nrack_restore_" .. sid)
+        local toInv = itemstore and cfg("RestoreTo", "inventory") ~= "world"
+        if not toInv then -- world: never drop saved racks on top of ones already out
+            for _, rack in ipairs(ents.FindByClass("nrack_rack")) do if owns(ply, rack) then return end end
+        end
+        local how, racks, devs, paid, nLeft = NRACK.RestoreOwner(ply)
+        if not how or not NRACK.Toast then return end
+        if how == "inventory" then
+            if racks + devs == 0 and paid == 0 and (nLeft or 0) == 0 then return end
+            local body = {}
+            if racks + devs > 0 then body[#body + 1] = (racks > 0 and plural(racks, "rack") or "") .. (racks > 0 and devs > 0 and " and " or "") .. (devs > 0 and plural(devs, "device") or "") .. " put in your inventory: drop them where you want them." end
+            if paid > 0 then body[#body + 1] = "Paid out " .. NRACK.Fmt.money(paid) .. " (uncollected money and refunds for wall ports and antennas)." end
+            if nLeft > 0 then body[#body + 1] = plural(nLeft, "item") .. " did not fit and stay saved: make room and rejoin." end
+            NRACK.Toast(ply, nLeft > 0 and "warn" or "success", "Your racks are in your inventory", table.concat(body, " "))
+        else
+            NRACK.Toast(ply, "success", "Your racks are back", plural(racks, "rack") .. " restored where you left " .. (racks == 1 and "it" or "them") .. ".")
+        end
     end)
 end)
 hook.Add("PlayerSpawn", "nrack_persist", function(ply) sidOf(ply) end)

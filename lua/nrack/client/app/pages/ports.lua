@@ -11,7 +11,7 @@ function P.state(ctx) return istable(ctx.S) and ctx.S or {} end
 function P.def(d) return d and NRACK.Defs[d.def] or {} end
 function P.name(d) return d and (d.name or P.def(d).name) or "Unknown device" end
 function P.isExt(d) return P.def(d).ext == true end
-function P.ports(d) return d and NRACK.Defs[d.def] and NRACK.Ports(d.def, d.parts and d.parts.nic or {}) or {} end
+function P.ports(d) return d and NRACK.Defs[d.def] and NRACK.Ports(d.def, d.parts and d.parts.nic or {}, d.wans) or {} end
 function P.plug(conn) return conn == "sfp" and "SFP" or conn == "any" and "RJ45/SFP" or "RJ45" end
 -- whether two ports take the same plug ("any" takes either)
 function P.connFits(a, b) return a == b or a == "any" or b == "any" end
@@ -66,9 +66,7 @@ function P.plabel(d, p)
     if not p then return "?" end
     if P.isExt(d) then return "Line" end
     if p.kind == "wan" then return "WAN " .. p.i end
-    local wan = 0
-    for _, q in ipairs(P.ports(d)) do if q.kind == "wan" then wan = wan + 1 end end
-    return tostring(p.i - wan)
+    return NRACK.PortLabel(d.def, P.ports(d), p)
 end
 function P.cableAt(S, id, i)
     for _, c in ipairs(S.cables or {}) do
@@ -206,6 +204,28 @@ local function limitText(S, c)
     return P.endText(S, pa.speed < pb.speed and c.a or c.b)
 end
 
+-- Gateways with assignable WAN ports: LAN / WAN switch for a built-in port (only while nothing is plugged in).
+local function roleRow(form, ctx, d, p, cabled)
+    local def = NRACK.Defs[d.def]
+    if not def or not def.wanPorts or P.isExt(d) then return end
+    local builtIn = 0
+    for _, x in ipairs(def.ports or {}) do builtIn = builtIn + x[3] end
+    if p.i > builtIn then return end
+    local wans = 0
+    for _, q in ipairs(P.ports(d)) do if q.kind == "wan" then wans = wans + 1 end end
+    P.label(form, "Port role", { color = "textDim", size = "small", margin = { 0, 0, 0, 4 } })
+    if cabled then
+        P.label(form, (p.kind == "wan" and "WAN" or "LAN") .. " · unplug the cable to change it", { margin = { 0, 0, 0, 12 } })
+        return
+    end
+    local holder = vgui.Create("DPanel", form)
+    holder.Paint = nil
+    holder:Dock(TOP) holder:DockMargin(0, 0, 0, 6) holder:SetTall(NRUI.S(36))
+    NRUI.Segmented(holder, { dock = LEFT, value = p.kind, options = { { "lan", "LAN" }, { "wan", "WAN" } },
+        onChange = function(v) ctx.send("setPortRole", { ent = tonumber(d.id), port = p.i, wan = v == "wan" }) end })
+    P.label(form, wans .. " of " .. def.wanPorts .. " WAN ports in use. A WAN port takes an ISP line, fiber point or 5G antenna.", { color = "textDim", size = "small", wrap = true, margin = { 0, 0, 0, 12 } })
+end
+
 local function connectedForm(form, ctx, S, R, d, p, c)
     local other = P.otherEnd(c, d.id, p.i)
     local u = P.use(R, c)
@@ -214,6 +234,7 @@ local function connectedForm(form, ctx, S, R, d, p, c)
     local ext = P.isExt(d) or (od and P.isExt(od))
     P.label(form, P.endText(S, { d.id, p.i }), { size = "sub", weight = 500 })
     NRUI.Status(form, { kind = "good", text = "Connected", dock = TOP, margin = { 0, 6, 0, 10 } })
+    roleRow(form, ctx, d, p, true)
     local rows = {
         { "Connected to", P.endText(S, other) },
         { "Cable", NRACK.Cables[c.type].name },
@@ -231,7 +252,7 @@ local function connectedForm(form, ctx, S, R, d, p, c)
     end
     P.gap(form)
     NRUI.Btn(form, { text = "Unplug", kind = "danger", dock = TOP, onClick = function()
-        NRUI.Confirm({ title = "Unplug " .. P.endText(S, { d.id, p.i }) .. "?", confirmText = "Unplug",
+        NRUI.Confirm({ title = "Unplug " .. P.endText(S, { d.id, p.i }) .. "?", confirmText = "Unplug", danger = true,
             message = "The " .. NRACK.Cables[c.type].name .. " cable to " .. P.endText(S, other) .. " is removed. Anything that only reaches the network through it goes offline.",
             onConfirm = function() ctx.send("unplug", { ent = tonumber(d.id), port = p.i }) end })
     end })
@@ -240,6 +261,7 @@ end
 local function freeForm(form, ctx, S, pg, d, p)
     P.label(form, P.endText(S, { d.id, p.i }), { size = "sub", weight = 500 })
     NRUI.Status(form, { kind = "", text = "Free", dock = TOP, margin = { 0, 6, 0, 10 } })
+    roleRow(form, ctx, d, p, false)
     local st, targets, t, qs, q, types = patchState(S, pg, d, p)
     if #targets == 0 then
         NRUI.Empty(form, { title = "Nothing to plug in", dock = TOP,

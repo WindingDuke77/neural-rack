@@ -15,7 +15,8 @@ end
 function ENT:Devices()
     local out = {}
     for _, e in ipairs(self:GetChildren()) do
-        if e:GetClass() == "nrack_device" and e:GetU() > 0 then out[e:GetU()] = e end
+        -- e.GetU: a device that just reached this client can be a child before its network vars are set up
+        if e:GetClass() == "nrack_device" and e.GetU and e:GetU() > 0 then out[e:GetU()] = e end
     end
     return out
 end

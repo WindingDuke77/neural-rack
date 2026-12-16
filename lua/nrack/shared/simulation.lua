@@ -81,8 +81,8 @@ function NRACK.Sim(state)
     for _, c in ipairs(state.cables) do
         local A, B = H.dev(state, c.a[1]), H.dev(state, c.b[1])
         if A and B then
-            local pa = NRACK.Ports(A.def, A.parts and A.parts.nic)[c.a[2]]
-            local pb = NRACK.Ports(B.def, B.parts and B.parts.nic)[c.b[2]]
+            local pa = NRACK.Ports(A.def, A.parts and A.parts.nic, A.wans)[c.a[2]]
+            local pb = NRACK.Ports(B.def, B.parts and B.parts.nic, B.wans)[c.b[2]]
             if pa and pb then
                 c.cap = math.min(pa.speed, pb.speed, NRACK.Cables[c.type].max); c.k = lkey(A.id, B.id)
                 local L = links[c.k]

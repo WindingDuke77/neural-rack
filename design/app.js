@@ -23,20 +23,30 @@ const PARTS = {
 const P = (t, k) => { const [name, v, w, price] = PARTS[t].items[k]; return { name, v, w, price } }
 const DEFS = {
   gw_lite: { name: 'Gateway Lite', kind: 'gateway', stp: true, u: 1, w: 15, price: 2000, route: [1000, 500], ports: [['wan', 1000, 2], ['lan', 1000, 4]], spec: '2× 1G WAN, 4× 1G' },
-  gw_pro: { name: 'Gateway Pro', kind: 'gateway', stp: true, u: 1, w: 40, price: 9000, route: [10000, 5000], ports: [['wan', 10000, 1], ['wan', 2500, 1], ['lan', 1000, 8], ['lan', 10000, 2]], spec: '10G + 2.5G WAN, 8× 1G, 2× 10G' },
-  gw_ent: { name: 'Gateway Enterprise', kind: 'gateway', stp: true, u: 2, w: 120, price: 28000, route: [25000, 12000], ports: [['wan', 25000, 2], ['lan', 25000, 4]], spec: '2× 25G WAN, 4× 25G' },
+  gw_plus: { name: 'Gateway Plus', kind: 'gateway', stp: true, u: 1, w: 25, price: 5000, route: [5000, 2500], ports: [['wan', 2500, 2], ['lan', 2500, 8]], spec: '2× 2.5G WAN, 8× 2.5G' },
+  gw_pro: { name: 'Gateway Pro', kind: 'gateway', stp: true, u: 1, w: 40, price: 9000, route: [10000, 5000], wanPorts: 4, ports: [['wan', 10000, 1], ['wan', 2500, 1], ['lan', 1000, 8], ['lan', 10000, 2]], spec: '10G + 2.5G WAN, 8× 1G, 2× 10G' },
+  gw_ent: { name: 'Gateway Enterprise', kind: 'gateway', stp: true, u: 2, w: 120, price: 28000, route: [25000, 12000], wanPorts: 4, ports: [['wan', 25000, 2], ['lan', 25000, 4]], spec: '2× 25G WAN, 4× 25G' },
+  gw_core: { name: 'Core Router', kind: 'gateway', stp: true, u: 2, w: 200, price: 60000, route: [50000, 25000], wanPorts: 6, ports: [['wan', 25000, 2], ['lan', 25000, 6], ['lan', 10000, 8]], spec: '2× 25G WAN, 6× 25G, 8× 10G; up to 6 WAN ports' },
   sw8: { name: 'Switch 8', kind: 'switch', u: 1, w: 10, price: 600, ports: [['lan', 1000, 8]], spec: '8× 1G' },
+  sw16: { name: 'Switch 16', kind: 'switch', u: 1, w: 18, price: 1200, ports: [['lan', 1000, 16], ['lan', 10000, 2]], spec: '16× 1G, 2× 10G' },
   sw24: { name: 'Switch 24', kind: 'switch', u: 1, w: 30, price: 2200, ports: [['lan', 1000, 24], ['lan', 10000, 2]], spec: '24× 1G, 2× 10G' },
   sw48: { name: 'Switch 48', kind: 'switch', stp: true, u: 1, w: 55, price: 4200, ports: [['lan', 1000, 48], ['lan', 10000, 4]], spec: '48× 1G, 4× 10G' },
   sw24p: { name: 'Switch Pro 24', kind: 'switch', stp: true, u: 1, w: 60, price: 6500, ports: [['lan', 2500, 24], ['lan', 10000, 4]], spec: '24× 2.5G, 4× 10G' },
+  sw48p: { name: 'Switch Pro 48', kind: 'switch', stp: true, u: 1, w: 95, price: 11000, ports: [['lan', 2500, 48], ['lan', 25000, 4]], spec: '48× 2.5G, 4× 25G' },
   agg: { name: 'Aggregation Switch', kind: 'switch', stp: true, u: 1, w: 110, price: 14000, ports: [['lan', 10000, 24], ['lan', 25000, 4]], spec: '24× 10G, 4× 25G' },
+  agg_pro: { name: 'Aggregation Pro', kind: 'switch', stp: true, u: 1, w: 180, price: 26000, ports: [['lan', 25000, 32]], spec: '32× 25G' },
   fw: { name: 'Firewall Appliance', kind: 'firewall', stp: true, u: 1, w: 80, price: 12000, ports: [['lan', 10000, 2]], spec: 'Scans at 10 Gbps so the gateway keeps full speed' },
+  ch_edge: { name: 'Edge server', kind: 'server', u: 1, w: 15, price: 900, slots: { cpu: 1, ram: 2, gpu: 0, disk: 2, nic: 1, psu: 1 }, ports: [['lan', 2500, 2]], spec: '1 CPU, 2 RAM, 2 disks, 2× 2.5G' },
   ch_compact: { name: 'Compact server', kind: 'server', u: 1, w: 20, price: 1500, slots: { cpu: 1, ram: 4, gpu: 0, disk: 4, nic: 1, psu: 1 }, ports: [['lan', 1000, 2]], spec: '1 CPU, 4 RAM, 4 disks, 1 card' },
   ch_std: { name: 'Standard server', kind: 'server', u: 2, w: 30, price: 3000, slots: { cpu: 2, ram: 8, gpu: 1, disk: 8, nic: 2, psu: 2 }, ports: [['lan', 1000, 2]], spec: '2 CPU, 8 RAM, 1 GPU, 8 disks' },
+  ch_hd: { name: 'Dense server', kind: 'server', u: 2, w: 45, price: 7500, slots: { cpu: 4, ram: 16, gpu: 0, disk: 12, nic: 2, psu: 2 }, ports: [['lan', 10000, 2]], spec: '4 CPU, 16 RAM, 12 disks, 2× 10G' },
   ch_gpu: { name: 'GPU server', kind: 'server', u: 4, w: 40, price: 6000, slots: { cpu: 2, ram: 16, gpu: 4, disk: 4, nic: 2, psu: 2 }, ports: [['lan', 1000, 2]], spec: '2 CPU, 16 RAM, 4 GPU, 4 disks' },
+  ch_ai: { name: 'AI server', kind: 'server', u: 6, w: 80, price: 18000, slots: { cpu: 2, ram: 32, gpu: 8, disk: 8, nic: 4, psu: 4 }, ports: [['lan', 10000, 2]], spec: '2 CPU, 32 RAM, 8 GPU, 8 disks, 2× 10G' },
   ch_store: { name: 'Storage server', kind: 'server', u: 4, w: 35, price: 5000, slots: { cpu: 1, ram: 8, gpu: 0, disk: 24, nic: 2, psu: 2 }, ports: [['lan', 1000, 2]], spec: '1 CPU, 8 RAM, 24 disks' },
   nas: { name: 'NAS', kind: 'nas', u: 2, w: 45, price: 3500, slots: { disk: 8 }, ports: [['lan', 1000, 2]], spec: '8 disk bays, 2× 1G' },
+  nas_pro: { name: 'NAS Pro', kind: 'nas', u: 4, w: 70, price: 8000, slots: { disk: 16 }, ports: [['lan', 10000, 2]], spec: '16 disk bays, 2× 10G' },
   ups: { name: 'UPS', kind: 'ups', u: 2, w: 25, price: 4000, wh: 600, spec: '600 Wh battery' },
+  ups_pro: { name: 'UPS Pro', kind: 'ups', u: 4, w: 40, price: 9000, wh: 2000, spec: '2,000 Wh battery' },
   batt: { name: 'Battery pack', kind: 'battery', u: 2, w: 0, price: 2500, wh: 1200, spec: '+1,200 Wh for the UPS' },
   pdu: { name: 'Smart PDU', kind: 'pdu', u: 1, w: 8, price: 1800, spec: 'Power per device; switches off low priority devices instead of tripping' },
   patch: { name: 'Patch panel', kind: 'patch', u: 1, w: 0, price: 300, spec: '24 ports, tidies cables' },
@@ -57,7 +67,7 @@ const physicalNote = k => PHYSICAL[DEFS[k].kind] || PHYSICAL.default
 const cfgSaved = k => S.cfgSaved?.[k]
 const priceOf = (key, base) => Math.round(cfgSaved('price:' + key) ?? base * (cfgSaved('PriceMultiplier') ?? 1))
 const canBuy = () => { const jobs = cfgSaved('AllowedJobs') ?? ['Network Engineer']; return jobs === false || jobs.includes(S.job) }
-const SHOP_GROUPS = [['Racks', ['rack12', 'rack24', 'rack42', 'patch', 'cableman', 'display', 'blank']], ['Network', ['gw_lite', 'gw_pro', 'gw_ent', 'sw8', 'sw24', 'sw48', 'sw24p', 'agg', 'fw']], ['Servers and storage', ['ch_compact', 'ch_std', 'ch_gpu', 'ch_store', 'nas']], ['Power', ['ups', 'batt', 'pdu']], ['World items', ['wall', 'ant']], ['Tools', ['cabletool']]]
+const SHOP_GROUPS = [['Racks', ['rack12', 'rack24', 'rack42', 'patch', 'cableman', 'display', 'blank']], ['Network', ['gw_lite', 'gw_plus', 'gw_pro', 'gw_ent', 'gw_core', 'sw8', 'sw16', 'sw24', 'sw48', 'sw24p', 'sw48p', 'agg', 'agg_pro', 'fw']], ['Servers and storage', ['ch_edge', 'ch_compact', 'ch_std', 'ch_hd', 'ch_gpu', 'ch_ai', 'ch_store', 'nas', 'nas_pro']], ['Power', ['ups', 'ups_pro', 'batt', 'pdu']], ['World items', ['wall', 'ant']], ['Tools', ['cabletool']]]
 const CABLES = { cat5e: { name: 'Cat5e', max: 1000, conn: 'rj45', price: 5 }, cat6a: { name: 'Cat6A', max: 10000, conn: 'rj45', price: 15 }, dac: { name: 'DAC', max: 25000, conn: 'sfp', price: 60, short: true }, fibre: { name: 'Fibre', max: 25000, conn: 'sfp', price: 90 } }
 const PLANS = { copper: { name: 'Copper', down: 80, up: 20, bill: 50, fault: 'High' }, cable: { name: 'Cable', down: 500, up: 50, bill: 150, fault: 'Medium' }, fibre: { name: 'Full fibre', down: 1000, up: 1000, bill: 600, fault: 'Low' }, leased: { name: 'Leased line', down: 10000, up: 10000, bill: 2000, fault: 'Very low' }, g5: { name: '5G', down: 300, up: 50, bill: 200, fault: 'Medium', wireless: true } }
 const FEEDS = { 10: [2300, 0], 16: [3680, 8000], 32: [7360, 20000] }

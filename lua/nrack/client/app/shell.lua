@@ -251,7 +251,7 @@ function App.Rebuild(force, keep)
     local root = vgui.Create("DPanel", host)
     root:Dock(FILL)
     root.Paint = nil
-    root:SetAlpha(0)
+    root:SetAlpha(1) -- invisible, but still painted: some panels size themselves while painting (alpha 0 skips that)
     frame.pendingRoot = root
     frame.pageState[frame.page] = frame.pageState[frame.page] or {}
     local ctx = {
@@ -298,8 +298,8 @@ function App.Rebuild(force, keep)
     frame:InvalidateChildren(true)
     -- put every scroll bar (page and in-page tables) back. A new scroll panel only learns its canvas size in a later
     -- layout pass (until then it is disabled and SetScroll gives 0), so frame.Think keeps applying it until it holds.
-    frame.restoreScroll, frame.restoreUntil = nil, nil
-    for _, v in pairs(saved) do if v > 0 then frame.restoreScroll, frame.restoreUntil = saved, SysTime() + 1 break end end
+    frame.restoreScroll, frame.restoreUntil, frame.lastSig, frame.stable = nil, SysTime() + 1, nil, 0
+    for _, v in pairs(saved) do if v > 0 then frame.restoreScroll = saved break end end
     App.RestoreScroll()
 end
 
@@ -311,19 +311,39 @@ function App.SwapRoot()
     frame.root:SetAlpha(255)
 end
 
+-- Sizes of every panel under p, as one number: unchanged for a few frames means the layout has settled.
+local function layoutSig(p)
+    local s = p:GetWide() * 7 + p:GetTall()
+    for _, c in ipairs(p:GetChildren()) do s = (s * 31 + layoutSig(c)) % 2147483647 end
+    return s
+end
+
+-- Runs every frame (frame.Think). The rebuilt page stays hidden until its layout has settled (wrapped text and columns
+-- take a few frames: shown at once it visibly shrinks and grows) and its scroll bars are back; then it replaces the old one.
 function App.RestoreScroll()
     if not IsValid(frame) then return end
-    if not frame.restoreScroll then App.SwapRoot() return end
-    if SysTime() > frame.restoreUntil then frame.restoreScroll = nil App.SwapRoot() return end
+    local pend = IsValid(frame.pendingRoot) and frame.pendingRoot
+    if not pend and not frame.restoreScroll then return end
+    local timeUp = SysTime() > (frame.restoreUntil or 0)
     local done = true
-    for i, bar in ipairs(scrollBars(frame.pendingRoot or frame.root)) do
-        local want = frame.restoreScroll[i]
-        if want and want > 0 and math.abs((bar.Scroll or 0) - want) > 0.5 then
-            bar:SetScroll(want)
-            if math.abs((bar.Scroll or 0) - want) > 0.5 then done = false end
+    if frame.restoreScroll and not timeUp then
+        for i, bar in ipairs(scrollBars(pend or frame.root)) do
+            local want = frame.restoreScroll[i]
+            if want and want > 0 and math.abs((bar.Scroll or 0) - want) > 0.5 then
+                bar:SetScroll(want)
+                if math.abs((bar.Scroll or 0) - want) > 0.5 then done = false end
+            end
         end
     end
-    if done then frame.restoreScroll = nil App.SwapRoot() end
+    if pend and frame.sigFrame == FrameNumber() then return end -- count each frame once
+    if pend then
+        frame.sigFrame = FrameNumber()
+        local sig = layoutSig(pend)
+        frame.stable = sig == frame.lastSig and (frame.stable or 0) + 1 or 0
+        frame.lastSig = sig
+        if frame.stable < 4 then done = false end -- wrapped labels re-stretch a frame after their width changes
+    end
+    if done or timeUp then frame.restoreScroll = nil App.SwapRoot() end
 end
 
 hook.Add("NRACK.StateUpdated", "nrack_app", function(rack)

@@ -249,9 +249,9 @@ local function demoMulti(ply)
     pA.nrDemo, pB.nrDemo = true, true
 
     local main, m = demoRack(ply, at(-110), ang, 42, ply:Nick() .. "'s main rack", {
-        { "gw_pro", 41 }, { "sw24", 40 }, { "ch_std", 36, CH },
-        { "ch_gpu", 30, { cpu = { "c32", "c32" }, ram = { "r128", "r128", "r128", "r128" }, gpu = { "g2", "g2" }, disk = { "nvme8" }, nic = { "n10" }, psu = { "p2000", "p2000" } } },
-        { "nas", 26 }, { "display", 5 }, { "pdu", 3 }, { "ups", 1 } })
+        { "gw_pro", 41 }, { "sw24", 39 }, { "ch_std", 29, CH },
+        { "ch_gpu", 23, { cpu = { "c32", "c32" }, ram = { "r128", "r128", "r128", "r128" }, gpu = { "g2", "g2" }, disk = { "nvme8" }, nic = { "n10" }, psu = { "p2000", "p2000" } } },
+        { "nas", 21 }, { "display", 32 }, { "pdu", 3 }, { "ups", 1 }, { "patch", 42 }, { "cableman", 40 }, { "blank", 38 }, { "blank", 31 }, { "batt", 4 } })
     m[5].parts = { disk = { "hdd8", "hdd8", "hdd8", "hdd8" } }
     local ant = makeItem(ply, "ant", at(-160), ang)
     local second, s = demoRack(ply, at(30), ang, 24, ply:Nick() .. "'s second rack", {
@@ -313,10 +313,19 @@ add("demo", true, "[multi]", "Spawn a cabled 42U rack; 'multi' spawns a test str
         e:MountTo(rack, u)
         return e
     end
-    local gw, sw = dev("gw_pro", 41), dev("sw24", 40)
-    local web, gpu, nas = dev("ch_std", 36), dev("ch_gpu", 30), dev("nas", 26)
-    dev("display", 5) dev("pdu", 3) dev("ups", 1)
+    -- laid out like a real rack: network at the top, the 6U screen at eye level, servers under it, power at the bottom
+    dev("patch", 42)
+    local gw = dev("gw_pro", 41)
+    dev("cableman", 40)
+    local sw = dev("sw24", 39)
+    dev("blank", 38)
+    dev("display", 32)
+    dev("blank", 31)
+    local web, game = dev("ch_std", 29), dev("ch_std", 27)
+    local gpu, nas = dev("ch_gpu", 23), dev("nas", 21)
+    dev("batt", 4) dev("pdu", 3) dev("ups", 1)
     fill(web, { cpu = { "c16" }, ram = { "r64", "r64" }, gpu = {}, disk = { "ssd2", "ssd2" }, nic = {}, psu = { "p500" } })
+    fill(game, { cpu = { "c32" }, ram = { "r64", "r64", "r64", "r64" }, gpu = {}, disk = { "nvme8" }, nic = {}, psu = { "p1000" } })
     fill(gpu, { cpu = { "c32", "c32" }, ram = { "r128", "r128", "r128", "r128" }, gpu = { "g2", "g2" }, disk = { "nvme8" }, nic = { "n10" }, psu = { "p2000", "p2000" } })
     nas.parts = { disk = { "hdd8", "hdd8", "hdd8", "hdd8" } }
     local wall = makeItem(ply, "wall", pos + right * -34 + Vector(0, 0, 2), ang)
@@ -334,6 +343,7 @@ add("demo", true, "[multi]", "Spawn a cabled 42U rack; 'multi' spawns a test str
         plug(web, 1, sw, 2, "cat6a")
         plug(gpu, 1, sw, 3, "cat6a")
         plug(nas, 1, sw, 4, "cat6a")
+        plug(game, 1, sw, 5, "cat6a")
         plug(gpu, 3, sw, 25, "dac")
     end)
     reply(ply, "Demo rack spawned. Carry devices in and out with E, plug cables with !nrack give cabletool.")

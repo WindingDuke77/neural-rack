@@ -59,6 +59,8 @@ VIP = {
 
 **Health** (`Damage`, `RackHealth`, `DeviceHealth`, `WorldItemHealth`, `RepairCostPerHP`, `DestroyReward`) is on the **Health** tab of `!nrack config`. Admin fiber points cannot be destroyed.
 
+**Saved racks** (`SaveRacks`, `RestoreTo`, `AutosaveMinutes`): racks are saved when their owner leaves and when the server stops. With `RestoreTo = "inventory"` (the default) they come back in the owner's ItemStore inventory, because the spot may have been built on meanwhile; `"world"` puts them back where they stood. `StowWithKey = true` lets ItemStore's crouch+E pick racks up; by default only the **Pick up** button on the rack app's Settings page does.
+
 **Internet access** (`FiberPoints`) sets where players get their internet:
 
 | Value | Where internet comes from |

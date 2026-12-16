@@ -50,7 +50,9 @@ function UI.Toast(message, kind, duration, title)
     layer:SetSize(ScrW(), ScrH())
 end
 
-local CARD_H, MARGIN, GAP, ICON_SQ = 58, 24, 10, 34
+-- Sizes are design px at 1080p; NRUI.S (components.lua) scales them once it has loaded.
+local function S(px) return UI.S and UI.S(px) or px end
+local function fade(c, a) return Color(c.r, c.g, c.b, (c.a or 255) * a) end
 
 -- Toasts draw on a click-through panel that stays on top, so they show over the rack app and other menus
 -- (a HUD paint hook is always drawn underneath VGUI).
@@ -62,53 +64,64 @@ drawToasts = function()
     end
     if #stack == 0 then return end
 
+    local C = Theme.Color
+    local fTitle = UI.F and UI.F(14, 600) or Theme.Font.small
+    local fBody  = UI.F and UI.F(14) or Theme.Font.body
+    local pad, icon, gap = S(14), S(32), S(12)
     local sw = ScrW()
-    local y = MARGIN
-    for i, t in ipairs(stack) do
+    local y = S(24)
+    for _, t in ipairs(stack) do
         local spec   = KINDS[t.kind]
-        local accent = Theme.Color[spec.color]
-        local lifeIn  = math.Clamp((now - t.bornAt) / 0.15, 0, 1)
-        local lifeOut = math.Clamp((t.expiresAt - now) / 0.5, 0, 1)
+        local accent = C[spec.color] or C.primary
+        local lifeIn  = math.Clamp((now - t.bornAt) / 0.2, 0, 1)
+        local lifeOut = math.Clamp((t.expiresAt - now) / 0.4, 0, 1)
         local a = math.min(lifeIn, lifeOut)
-        local alpha = a * 255
 
-        -- wrapped once, at most a third of the screen wide, so long messages never run off the edge
-        if not t.lines or t.sw ~= sw then
-            local maxText = math.floor(sw * 0.3)
-            t.lines, t.sw = wrap(t.text, Theme.Font.body, maxText), sw
-            surface.SetFont(Theme.Font.body)
-            local tw = 0
+        -- laid out once per screen size; text wraps at a third of the screen so it never runs off the edge
+        if not t.lines or t.sw ~= sw or t.font ~= fBody then
+            t.lines, t.sw, t.font = wrap(t.text, fBody, math.floor(sw * 0.3)), sw, fBody
+            surface.SetFont(fTitle)
+            local tw = surface.GetTextSize(t.title or spec.title)
+            surface.SetFont(fBody)
+            local _, lh = surface.GetTextSize("Ag")
             for _, l in ipairs(t.lines) do tw = math.max(tw, surface.GetTextSize(l)) end
-            t.w = math.max(280, tw + ICON_SQ + 46)
-            t.h = math.max(CARD_H, 36 + #t.lines * 19)
+            t.lh = lh
+            t.w = math.max(S(300), pad + icon + gap + tw + pad)
+            t.h = math.max(icon, lh * (1 + #t.lines) + S(2)) + pad * 2
         end
-        local w, CARD_H = t.w, t.h
-        local x  = sw - (w + MARGIN) * lifeIn
+        local w, h = t.w, t.h
+        local ease = 1 - (1 - lifeIn) ^ 3
+        local x = sw - (w + S(24)) * ease
+        local r = S(10)
 
-        -- Drop shadow only; no square outline (was clipping against the rounded fill).
-        draw.RoundedBox(Theme.Radius.md, x + 2, y + 3, w, CARD_H, Color(0, 0, 0, 40 * a))
-        draw.RoundedBox(Theme.Radius.md, x, y, w, CARD_H,
-            Color(Theme.Color.panel.r, Theme.Color.panel.g, Theme.Color.panel.b, alpha))
+        draw.RoundedBox(r, x, y + S(4), w, h, Color(0, 0, 0, 70 * a))           -- soft shadow
+        draw.RoundedBox(r, x, y, w, h, fade(C.border, a))                         -- 1 px border ...
+        draw.RoundedBox(r, x + 1, y + 1, w - 2, h - 2, fade(C.panel, a))          -- ... around the card
 
-        local sqX, sqY = x + 12, y + (CARD_H - ICON_SQ) / 2
-        draw.RoundedBox(8, sqX, sqY, ICON_SQ, ICON_SQ, Color(accent.r, accent.g, accent.b, 32 * a))
-        if Theme.HasFA() then
-            draw.SimpleText(Theme.Icon[spec.icon] or "", Theme.Font.icon,
-                sqX + ICON_SQ / 2, sqY + ICON_SQ / 2,
-                Color(accent.r, accent.g, accent.b, alpha),
-                TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-        else
-            draw.RoundedBox(3, sqX + ICON_SQ / 2 - 5, sqY + ICON_SQ / 2 - 5, 10, 10,
-                Color(accent.r, accent.g, accent.b, alpha))
+        -- round badge in the kind's colour with a white glyph
+        local ix, iy = x + pad, y + (h - icon) / 2
+        draw.RoundedBox(icon / 2, ix, iy, icon, icon, fade(accent, a))
+        local isz = S(18)
+        if UI.DrawIcon then
+            UI.DrawIcon(spec.icon, ix + (icon - isz) / 2, iy + (icon - isz) / 2, isz, Color(255, 255, 255, 255 * a))
         end
 
-        local textX = sqX + ICON_SQ + 12
-        draw.SimpleText(t.title or spec.title, Theme.Font.small, textX, y + 14,
-            Color(accent.r, accent.g, accent.b, alpha), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        local tc = Color(Theme.Color.text.r, Theme.Color.text.g, Theme.Color.text.b, alpha)
+        -- title over the wrapped message, centred as a block next to the badge
+        local tx = ix + icon + gap
+        local ty = y + (h - t.lh * (1 + #t.lines) - S(2)) / 2
+        draw.SimpleText(t.title or spec.title, fTitle, tx, ty, fade(C.text, a))
+        local body = fade(C.textDim or C.textMuted, a)
         for li, l in ipairs(t.lines) do
-            draw.SimpleText(l, Theme.Font.body, textX, y + 24 + (li - 0.5) * 19, tc, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            draw.SimpleText(l, fBody, tx, ty + S(2) + t.lh * li, body)
         end
-        y = y + CARD_H + GAP
+
+        -- time left, as a thin accent line along the bottom edge
+        local left = math.Clamp((t.expiresAt - now) / (t.expiresAt - t.bornAt), 0, 1)
+        local bw = (w - r * 2) * left
+        if bw > 1 then
+            surface.SetDrawColor(fade(accent, 0.8 * a))
+            surface.DrawRect(x + r, y + h - S(3), bw, S(2))
+        end
+        y = y + h + S(10)
     end
 end

@@ -3,9 +3,18 @@
 net.Receive("nrack_cables", function()
     local list = {}
     for i = 1, net.ReadUInt(12) do
-        list[i] = { a = net.ReadEntity(), ap = net.ReadUInt(7), b = net.ReadEntity(), bp = net.ReadUInt(7), t = net.ReadString() }
+        local ai, ap, bi, bp = net.ReadUInt(13), net.ReadUInt(7), net.ReadUInt(13), net.ReadUInt(7)
+        list[i] = { ai = ai, a = Entity(ai), ap = ap, bi = bi, b = Entity(bi), bp = bp, t = net.ReadString() }
     end
     NRACK.CableList = list
+end)
+
+-- Ends whose entity had not reached this client yet (just spawned) are looked up again until they arrive.
+timer.Create("nrack_cable_resolve", 0.25, 0, function()
+    for _, c in ipairs(NRACK.CableList or {}) do
+        if c.ai and not IsValid(c.a) then c.a = Entity(c.ai) end
+        if c.bi and not IsValid(c.b) then c.b = Entity(c.bi) end
+    end
 end)
 
 local cableMat = Material("cable/cable2")

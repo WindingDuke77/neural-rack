@@ -5,8 +5,9 @@ function NRACK.SendCables(to)
     net.Start("nrack_cables")
     net.WriteUInt(#NRACK.CableList, 12)
     for _, c in ipairs(NRACK.CableList) do
-        net.WriteEntity(c.a) net.WriteUInt(c.ap, 7)
-        net.WriteEntity(c.b) net.WriteUInt(c.bp, 7)
+        -- indexes, not entities: a device spawned this tick (a rack dropped from the inventory) is not on the client yet
+        net.WriteUInt(c.a:EntIndex(), 13) net.WriteUInt(c.ap, 7)
+        net.WriteUInt(c.b:EntIndex(), 13) net.WriteUInt(c.bp, 7)
         net.WriteString(c.t)
     end
     if to then net.Send(to) else net.Broadcast() end

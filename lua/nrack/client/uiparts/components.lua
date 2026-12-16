@@ -108,17 +108,34 @@ local function blank(parent) local p = vgui.Create("DPanel", parent) p.Paint = n
 UI.Blank = blank
 
 ---------------------------------------------------------------- icons (materials/nrack/ui, made by tools/make_ui_icons.py)
+-- Each icon is pre-rendered at these sizes (plus 128 px); keep in step with tools/make_ui_icons.py SIZES.
+local ICON_PX = { 12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 36, 40, 48, 64 }
 local iconMats = {}
+local function iconFile(px)
+    for _, s in ipairs(ICON_PX) do if math.abs(s - px) <= 1 then return s, s end end  -- near a file: draw it 1:1
+    for _, s in ipairs(ICON_PX) do if s > px then return s, px end end                -- else shrink the next one up
+    return 128, px
+end
+-- 1:1 draws use no filtering (GMod's "smooth" softens even a 1:1 texture); scaled draws filter.
 function UI.IconMat(name, px)
-    local key = (px or 64) > 40 and name or (name .. "_64")
-    local m = iconMats[key]
-    if not m then m = Material("nrack/ui/" .. key .. ".png", "smooth mips") iconMats[key] = m end
+    local file, d = iconFile(math.Round(px or 64))
+    local key = file == 128 and name or (name .. "_" .. file)
+    local crisp = d == file
+    local ck = crisp and key or key .. "~s"
+    local m = iconMats[ck]
+    if not m then m = Material("nrack/ui/" .. key .. ".png", crisp and "" or "smooth") iconMats[ck] = m end
     return m
 end
+-- Draws on whole pixels at a pre-rendered size where one is within 1 px (centred in the asked box), so lines stay crisp.
 function UI.DrawIcon(name, x, y, size, col)
+    local file, d = iconFile(math.Round(size))
+    -- small sizes sit top-left in a power-of-two canvas (GMod blurs other sizes): draw the whole canvas
+    local pot = file
+    if file < 128 then pot = 16 while pot < file do pot = pot * 2 end end
+    local c = pot * d / file
     surface.SetMaterial(UI.IconMat(name, size))
     surface.SetDrawColor(col or C.text)
-    surface.DrawTexturedRect(x, y, size, size)
+    surface.DrawTexturedRect(math.Round(x + (size - d) / 2), math.Round(y + (size - d) / 2), c, c)
     draw.NoTexture()
 end
 UI.KindIcon = { gateway = "gateway", switch = "switch", firewall = "firewall", server = "server", nas = "nas", ups = "ups", battery = "ups", pdu = "pdu", patch = "switch", display = "display", blank = "rack", wall = "wallport", antenna = "antenna" }
@@ -706,7 +723,7 @@ end
 -- Layout in px relative to the diagram's top-left: tiles in the device's port order, RJ45 group then SFP group, 2 rows.
 function UI.PortLayout(o, maxW)
     local d, St, R = o.dev, o.S or {}, o.R or {} -- St: rack state (S is the scale function)
-    local ports = NRACK.Ports(d.def, d.parts and d.parts.nic or {})
+    local ports = NRACK.Ports(d.def, d.parts and d.parts.nic or {}, d.wans)
     local groups, rj, sf, nWan = {}, {}, {}, 0
     for _, p in ipairs(ports) do
         if p.conn == "sfp" then sf[#sf + 1] = p else rj[#rj + 1] = p end
@@ -725,7 +742,7 @@ function UI.PortLayout(o, maxW)
     for _, grp in ipairs(groups) do
         for k, p in ipairs(grp) do
             L.tiles[#L.tiles + 1] = { p = p, x = x + math.floor((k - 1) / 2) * (t + g), y = labH + ((k - 1) % 2) * (t + g), row = (k - 1) % 2,
-                label = p.kind == "wan" and ("W" .. p.i) or tostring(p.i - nWan) }
+                label = NRACK.PortLabel(d.def, ports, p) }
         end
         x = x + math.ceil(#grp / 2) * (t + g) - g + math.Round(t * .6)
     end
@@ -745,7 +762,7 @@ function UI.PortLayout(o, maxW)
         if c then
             local other = (c.a[1] == d.id and c.a[2] == i) and c.b or c.a
             local od = byId[other[1]]
-            local op = od and NRACK.Ports(od.def, od.parts and od.parts.nic or {})[other[2]]
+            local op = od and NRACK.Ports(od.def, od.parts and od.parts.nic or {}, od.wans)[other[2]]
             local cab = NRACK.Cables[c.type]
             tl.speed = c.cap or math.min(tl.p.speed, op and op.speed or tl.p.speed, cab and cab.max or tl.p.speed)
             tl.color, tl.speedName = UI.SpeedInfo(tl.speed)
@@ -795,17 +812,23 @@ function UI.DrawPorts(o, L, x, y, hoverI)
     local r = math.max(2, math.Round(t * .14))
     local fNum, fTag, fName = UI.F(t * .34 / scale, 700), UI.F(t * .26 / scale, 700), UI.F(11)
     local ic = math.Round(t * .55)
+    local tic = math.Round(t * .42) -- in-tile icon: top half, clear of the port number in the bottom-left corner
     for _, tl in ipairs(L.tiles) do
         local X, Y = x + tl.x, y + tl.y
         local on = tl.color ~= nil
         if tl.full then
             draw.RoundedBox(r, X, Y, t, t, C.error)
             draw.RoundedBox(math.max(1, r - 1), X + 2, Y + 2, t - 4, t - 4, C.panelAlt)
-            UI.DrawIcon("warning", X + (t - ic) / 2, Y + (t - ic) / 2 - t * .06, ic, C.error)
+            UI.DrawIcon("warning", X + (t - tic) / 2, Y + t * .1, tic, C.error)
         else
             draw.RoundedBox(r, X, Y, t, t, on and tl.color or C.panelHi)
-            if tl.up then UI.DrawIcon("uplink", X + (t - ic) / 2, Y + (t - ic) / 2 - t * .08, ic, color_white)
-            elseif tl.p.conn == "sfp" and t >= 22 then draw.SimpleText("SFP", fTag, X + t / 2, Y + t * .3, on and color_white or C.textDim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER) end
+            if tl.up then UI.DrawIcon("uplink", X + (t - tic) / 2, Y + t * .1, tic, color_white)
+            elseif tl.p.conn == "sfp" then
+                -- SFP cage: the word on big tiles, a bar along the top on small ones (the word ran into the port number)
+                local fg = on and color_white or C.textDim
+                if t >= 34 then draw.SimpleText("SFP", fTag, X + t / 2, Y + t * .26, fg, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                else surface.SetDrawColor(fg.r, fg.g, fg.b, 150) surface.DrawRect(X + math.Round(t * .2), Y + math.Round(t * .14), t - math.Round(t * .4), math.max(2, math.Round(t * .1))) end
+            end
         end
         draw.SimpleText(tl.label, fNum, X + math.max(2, t * .1), Y + t - math.max(1, t * .06), tl.full and C.error or on and color_white or C.textDim, TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM)
         if o.selPort == tl.p.i then
@@ -877,4 +900,60 @@ function UI.Scroll2(parent, o)
     bar.btnGrip.Paint = function(_, w, h) draw.RoundedBox(w / 2, 0, 0, w, h, C.panelHi) end
     s:GetCanvas():DockPadding(0, 0, S(12), 0) -- gutter between content and the scrollbar
     return common(s, o or {})
+end
+
+---------------------------------------------------------------- confirm dialog (replaces the kit's fixed-size one)
+-- opts = { title, message, confirmText, cancelText, danger = true for destructive actions, onConfirm, onCancel }
+-- A centred card over a dimmed screen. Esc or a click outside cancels, Enter confirms.
+function UI.Confirm(opts)
+    opts = opts or {}
+    local bg = vgui.Create("DPanel")
+    bg:SetSize(ScrW(), ScrH())
+    bg:MakePopup()
+    bg:SetKeyboardInputEnabled(true)
+    bg.born = SysTime()
+    local function close(ok)
+        if not IsValid(bg) then return end
+        bg:Remove()
+        if ok then if opts.onConfirm then opts.onConfirm() end
+        elseif opts.onCancel then opts.onCancel() end
+    end
+    bg.Paint = function(self, w, h)
+        surface.SetDrawColor(0, 0, 0, 150 * math.Clamp((SysTime() - self.born) / .12, 0, 1))
+        surface.DrawRect(0, 0, w, h)
+    end
+    bg.OnMousePressed = function() close(false) end
+    bg.OnKeyCodePressed = function(_, key)
+        if key == KEY_ESCAPE then close(false) elseif key == KEY_ENTER or key == KEY_PAD_ENTER then close(true) end
+    end
+
+    local pad = S(22)
+    local card = vgui.Create("DPanel", bg)
+    card:SetWide(math.min(S(460), ScrW() - S(40)))
+    card.Paint = function(_, w, h)
+        draw.RoundedBox(S(10), 0, 0, w, h, C.border)
+        draw.RoundedBox(S(10), 1, 1, w - 2, h - 2, C.panel)
+    end
+    card.OnMousePressed = function() end -- clicks on the card do not reach the backdrop
+
+    local title = UI.Text(card, { text = opts.title or "Are you sure?", font = UI.F(18, 600), wrap = true })
+    local msg = opts.message and opts.message ~= "" and UI.Text(card, { text = opts.message, color = "textDim", wrap = true })
+    local ok = UI.Btn(card, { text = opts.confirmText or "Confirm", kind = opts.danger and "danger" or "primary", onClick = function() close(true) end })
+    local cancel = UI.Btn(card, { text = opts.cancelText or "Cancel", onClick = function() close(false) end })
+
+    card.PerformLayout = function(self, w)
+        local inner = w - pad * 2
+        title:SetPos(pad, pad) title:SetWide(inner) title:SizeToContentsY()
+        local y = pad + title:GetTall()
+        if msg then msg:SetPos(pad, y + S(8)) msg:SetWide(inner) msg:SizeToContentsY() y = y + S(8) + msg:GetTall() end
+        y = y + S(22)
+        ok:SetPos(w - pad - ok:GetWide(), y)
+        cancel:SetPos(ok:GetX() - S(8) - cancel:GetWide(), y)
+        local h = y + ok:GetTall() + pad
+        if self:GetTall() ~= h then self:SetTall(h) end
+        self:SetPos((ScrW() - w) / 2, (ScrH() - h) / 2)
+    end
+    card:InvalidateLayout(true)
+    bg:RequestFocus()
+    return bg
 end

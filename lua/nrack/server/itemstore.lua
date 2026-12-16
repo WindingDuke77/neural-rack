@@ -26,7 +26,7 @@ function NRACK.CanStow(ply, ent)
 end
 
 function NRACK.PackDevice(d)
-    return { def = d:GetDef(), label = d:GetLabel(), parts = d.parts and table.Copy(d.parts) or nil, psuMode = d.psuMode, hp = d:GetNW2Int("nrHP", 0) > 0 and d:GetNW2Int("nrHP") or nil }
+    return { def = d:GetDef(), label = d:GetLabel(), wans = d.GetWans and d:GetWans() ~= "" and d:GetWans() or nil, parts = d.parts and table.Copy(d.parts) or nil, psuMode = d.psuMode, hp = d:GetNW2Int("nrHP", 0) > 0 and d:GetNW2Int("nrHP") or nil }
 end
 
 -- Plain table for the item. Contracts and uncollected money stay out: they are settled when the rack is stowed.
@@ -83,6 +83,7 @@ function NRACK.SpawnDevice(dv, pos, ang, ply)
     local e = ents.Create("nrack_device")
     e:SetDef(dv.def)
     if dv.label and dv.label ~= "" then e:SetLabel(dv.label) end
+    if dv.wans then e:SetWans(dv.wans) end
     e.parts, e.psuMode = dv.parts and table.Copy(dv.parts) or nil, dv.psuMode
     e:SetPos(pos)
     e:SetAngles(ang)
