@@ -105,7 +105,7 @@ function NRACK.RestoreRack(ply, rack, pack, done)
         local made = {}
         for i, dv in ipairs(pack.devs or {}) do
             if NRACK.Defs[dv.def] and rack:FreeAt(dv.def, dv.u) then
-                local e = NRACK.SpawnDevice(dv, rack:LocalToWorld(Vector(30, 0, 40)), rack:GetAngles(), ply)
+                local e = NRACK.SpawnDevice(dv, rack:LocalToWorld(NRACK.MountPos(dv.u)), rack:GetAngles(), ply)
                 e:MountTo(rack, dv.u)
                 made[i] = e
             end

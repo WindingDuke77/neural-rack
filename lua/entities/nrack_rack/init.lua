@@ -16,6 +16,7 @@ function ENT:Initialize()
     self:SetUseType(SIMPLE_USE)
     local phys = self:GetPhysicsObject()
     if IsValid(phys) then phys:SetMass(200) phys:Wake() end
+    NRACK.Unstick(self)
 end
 
 function ENT:DevicesChanged()

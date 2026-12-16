@@ -368,6 +368,43 @@ function NRACK.RackInfo(rack)
         plateLine = paying .. " of " .. #nr.contracts .. " paying · " .. NRACK.Fmt.money(income * 60) .. "/h" }
 end
 
+-- A rack or device spawned inside a player (a drop next to a wall, a restore where someone now stands) would be shoved
+-- out by physics and can fling the player off the map. While it overlaps a player it does not collide with players and
+-- holds still; once they have stepped off, it collides and moves again.
+local function overlapsPlayer(e)
+    local a0, a1 = e:WorldSpaceAABB()
+    for _, p in ipairs(player.GetAll()) do
+        if p:Alive() then
+            local b0, b1 = p:GetPos() + p:OBBMins(), p:GetPos() + p:OBBMaxs()
+            if a0.x < b1.x and a1.x > b0.x and a0.y < b1.y and a1.y > b0.y and a0.z < b1.z and a1.z > b0.z then return true end
+        end
+    end
+end
+function NRACK.Unstick(e)
+    timer.Simple(0, function()
+        -- mounted in a rack in the same tick (a dropped rack's devices): the mount handles their collisions
+        if not IsValid(e) or e.nrUnsticking or e:GetParent():IsValid() or not overlapsPlayer(e) then return end
+        e.nrUnsticking = true
+        local group, phys = e:GetCollisionGroup(), e:GetPhysicsObject()
+        local wasMoving = IsValid(phys) and phys:IsMotionEnabled()
+        e:SetCollisionGroup(COLLISION_GROUP_PASSABLE_DOOR) -- players walk through it
+        if IsValid(phys) then phys:EnableMotion(false) end
+        local id = "nrack_unstick_" .. e:EntIndex()
+        timer.Create(id, 0.5, 0, function()
+            if not IsValid(e) then timer.Remove(id) return end
+            if overlapsPlayer(e) or e:GetParent():IsValid() then
+                if e:GetParent():IsValid() then timer.Remove(id) e.nrUnsticking = nil end -- mounted in a rack meanwhile: the mount sets its own collisions
+                return
+            end
+            timer.Remove(id)
+            e.nrUnsticking = nil
+            e:SetCollisionGroup(group)
+            local p2 = e:GetPhysicsObject()
+            if IsValid(p2) and wasMoving then p2:EnableMotion(true) p2:Wake() end
+        end)
+    end)
+end
+
 function NRACK.Toast(ply, kind, title, body)
     net.Start("nrack_toast")
     net.WriteString(kind or "info") net.WriteString(title or "") net.WriteString(body or "")

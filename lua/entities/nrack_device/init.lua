@@ -30,6 +30,7 @@ function ENT:Initialize()
         if m:find("front", 1, true) then self:SetSubMaterial(i - 1, "nrack/fronts/" .. self:GetDef()) end
     end
     self:SetupParts()
+    NRACK.Unstick(self)
 end
 
 function ENT:PartsChanged()
@@ -130,6 +131,7 @@ function ENT:Unmount(ply)
     self:SetPos(out)
     self:SetAngles(rack:GetAngles())
     self:PhysicsInit(SOLID_VPHYSICS)
+    NRACK.Unstick(self) -- taken out in front of the rack: maybe where the player stands
     self:SetMoveType(MOVETYPE_VPHYSICS)
     self:SetSolid(SOLID_VPHYSICS)
     self:SetCollisionGroup(COLLISION_GROUP_NONE)

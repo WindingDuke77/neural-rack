@@ -1,6 +1,6 @@
 """Builds every Neural Rack model and texture: SMD + TGA sources -> studiomdl / vtex -> models/nrack, materials/nrack.
 Geometry follows SPEC.md. Run: python -I tools/build_models.py"""
-import json, os, re, shutil, subprocess, sys
+import json, math, os, re, shutil, subprocess, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFont
@@ -607,8 +607,31 @@ def front_tex(key, dfn, body, boxes, nic=None):
         d.ellipse([(io + 0.15 - 0.06) * S, (mid + 0.18) * S, (io + 0.15 + 0.06) * S, (mid + 0.3) * S], fill=(18, 20, 24), outline=(80, 86, 94), width=3)    # ID light
         R(io + 0.55, mid - 0.11, 0.6, 0.22, (10, 11, 13), 0.03); R(io + 0.62, mid - 0.03, 0.46, 0.06, (60, 90, 160), 0.01)   # USB
         gx0 = io + 1.45                             # honeycomb intake grille between the I/O cluster and the drive bays
-        recess(d, S, gx0, 0.22, 9.95 - gx0, hin - 0.44, shade(base, 0.62), 0.06)
-        perf(d, S, gx0 + 0.06, 0.28, 9.95 - gx0 - 0.12, hin - 0.56)
+        ngpu = dfn['slots'].get('gpu', 0)
+        if ngpu >= 8 and hin > 6:                   # GPU box: hot-swap GPU sleds, two columns, a fan in each
+            cols, rows = 2, ngpu // 2
+            gw, gh = (9.95 - gx0 - 0.08) / cols, (hin - 0.84) / rows
+            recess(d, S, gx0, 0.22, 9.95 - gx0, hin - 0.66, (12, 13, 15), 0.06)
+            for k in range(ngpu):
+                X, Y = gx0 + 0.04 + (k % cols) * gw, 0.26 + (k // cols) * gh
+                R(X + 0.03, Y + 0.03, gw - 0.06, gh - 0.06, (34, 37, 43), 0.05, outline=(66, 71, 79), width=3)
+                r = min(gw - 0.5, gh - 0.55) / 2
+                cx, cy = X + gw / 2, Y + 0.12 + r + (gh - 0.55 - 2 * r) / 2
+                d.ellipse([(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S], fill=(10, 11, 13), outline=(78, 84, 93), width=4)
+                for ring in (0.72, 0.45):           # fan guard rings
+                    d.ellipse([(cx - r * ring) * S, (cy - r * ring) * S, (cx + r * ring) * S, (cy + r * ring) * S], outline=(46, 50, 57), width=3)
+                for a in range(0, 360, 45):         # guard spokes
+                    d.line([(cx * S, cy * S), ((cx + r * 0.95 * math.cos(math.radians(a))) * S, (cy + r * 0.95 * math.sin(math.radians(a))) * S)], fill=(46, 50, 57), width=3)
+                d.ellipse([(cx - r * 0.2) * S, (cy - r * 0.2) * S, (cx + r * 0.2) * S, (cy + r * 0.2) * S], fill=(40, 43, 49), outline=(80, 86, 95), width=3)
+                R(X + 0.2, Y + gh - 0.36, gw - 0.75, 0.16, (92, 98, 108), 0.04, outline=(54, 58, 65), width=2)   # pull handle
+                T(X + gw - 0.32, Y + gh - 0.28, f'GPU{k + 1}', 0.09, (130, 138, 150))
+            for gy0, gy1 in ((0.22, top - 0.25), (iy1 + 0.45, hin - 0.22)):   # intake grilles above and below the I/O cluster
+                if gy1 - gy0 > 0.5:
+                    recess(d, S, 1.2, gy0, gx0 - 1.45, gy1 - gy0, shade(base, 0.62), 0.06)
+                    perf(d, S, 1.26, gy0 + 0.06, gx0 - 1.57, gy1 - gy0 - 0.12)
+        else:
+            recess(d, S, gx0, 0.22, 9.95 - gx0, hin - 0.44, shade(base, 0.62), 0.06)
+            perf(d, S, gx0 + 0.06, 0.28, 9.95 - gx0 - 0.12, hin - 0.56)
         badge(d, S, gx0 + 0.1, hin - 0.34 if hin < 2 else hin - 0.42, dfn['name'].upper(), 0.09)
         n = dfn['slots']['disk']; cols = 6 if n > 8 else 4; rows = -(-n // cols)
         cx0, cx1 = 10.12, 17.95                    # drive cage spans the face up to the right ear (18.1), never into it
