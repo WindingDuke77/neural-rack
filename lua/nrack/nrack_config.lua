@@ -114,7 +114,7 @@ NRACK.Config = {
     SpawnMenuAdminOnly = true,                      -- only admins can spawn them from the Q menu (everyone else buys them in F4)
     FiberPoints = "both",                           -- where internet comes from: "buy" (players buy ISP wall ports), "map" (only fiber points admins place
                                                     -- with the fiber point tool, !nrack pointtool), or "both"
-    WorkshopContent = "",                           -- Steam Workshop ID of the Neural Rack content pack (models and materials).
+    WorkshopContent = "3857334687",                 -- Steam Workshop ID of the Neural Rack content pack (models and materials); "" sends them from this server instead.
                                                     -- Set it and players download the pack from the Workshop; leave "" to send
                                                     -- the files from this server instead (needs sv_downloadurl / FastDL to be quick)
     SaveRacks = true,

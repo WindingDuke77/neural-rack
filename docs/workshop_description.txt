@@ -7,6 +7,7 @@ Models, materials and icons for [b]Neural Rack[/b], the server rack and hosting 
 [h2]What the addon does[/h2]
 [list]
 [*]Build 12U, 24U and 42U racks, and carry servers, switches and gateways into any rack unit
+[*]31 devices: gateways with assignable WAN ports, switches up to 32x 25G, servers up to 8 GPUs, NAS, UPS and PDUs
 [*]Cable everything by hand: Cat5e, Cat6A, DAC and fibre, with port and link lights
 [*]Build servers from CPUs, RAM, GPUs, disks, network cards and power supplies
 [*]Host contracts for money; throughput, power and reputation are real limits
@@ -16,4 +17,4 @@ Models, materials and icons for [b]Neural Rack[/b], the server rack and hosting 
 [/list]
 
 [h2]Server owners[/h2]
-Set [b]WorkshopContent[/b] in [i]lua/nrack/nrack_config.lua[/i] (or with [i]!nrack config[/i]) to this item's ID.
+The addon uses this item by default ([b]WorkshopContent[/b] = 3857334687 in [i]lua/nrack/nrack_config.lua[/i]), so players download the models from the Workshop.
