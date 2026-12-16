@@ -5,7 +5,7 @@ local W = NRACK.World
 local C = W.C
 local SCALE = W.SCALE
 local glow = Material("sprites/light_glow02_add")
-local BARS_AT = Vector(8.06, 0.9, 3.7) -- top-left of the bar block on the base front, beside port1 (8, 0, 3)
+local BARS_AT = Vector(8.07, 0.75, 3.88) -- top-left of the dark bar window on the base housing (tools/build_models.py antenna()), beside port1 (8, 0, 3)
 local FACE = Angle(0, 90, 90)
 
 function ENT:Draw(flags)

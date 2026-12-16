@@ -236,7 +236,7 @@ def fiberpoint():
 
 def antenna():
     m = Mesh()
-    m.prism(2, 0, 2, octagon(0, 0, 8, 8, 1.5), 'antenna_base', tile=8)                     # weighted base
+    m.prism(2, 0, 2, octagon(0, 0, 8, 8, 1.5), 'ballast', tile=8)                          # weighted base: dark ballast, not a white slab
     m.box(-3, 3, -3, 3, 2, 2.6, 'trim')
     m.prism(2, 2.6, 62, circle(0, 0, 0.9, 8), 'antenna', tile=8)                          # pole
     m.decal('+x', 4.004, -0.7, 0.7, 63.2, 63.5, 'led')                                     # status light on the panel front
@@ -244,9 +244,12 @@ def antenna():
         m.box(0.6, 1.8, -0.6, 0.6, z - 0.4, z + 0.4, 'trim')                              # clamps
     m.prism(2, 46, 66, octagon(2.9, 0, 1.1, 5, 0.5), 'antenna', tile=8)                    # panel antenna
     m.prism(2, 44.8, 46, circle(2.9, 0, 0.3, 6), 'vent')                                   # cable gland
-    m.box(2.75, 3.05, -0.15, 0.15, 3, 44.8, 'cable'); m.box(2.75, 6, -0.15, 0.15, 2.6, 3, 'cable')
-    m.box(6, 8, -1.2, 1.2, 2, 4, 'antenna_base'); m.decal('+x', 8.004, -0.3, 0.3, 2.8, 3.2, 'vent')   # RJ45 socket, port1 (8, 0, 3)
-    return m, phys((-8, 8, -8, 8, 0, 2), (-1, 1, -1, 1, 2, 62), (1.8, 4, -5, 5, 46, 66))
+    # the feed cable runs inside the pole (an outside one read as a black half of the pole)
+    # base housing: RJ45 socket, port1 (8, 0, 3), and a dark window the Lua signal bars sit in (cl_init.lua BARS_AT)
+    m.box(4.6, 8, -1.4, 3.3, 2, 4.3, 'antenna_base')
+    m.decal('+x', 8.004, -0.3, 0.3, 2.8, 3.2, 'vent')
+    m.decal('+x', 8.004, 0.6, 3.1, 2.5, 4.05, 'vent')
+    return m, phys((-8, 8, -8, 8, 0, 2), (4.6, 8, -1.4, 3.3, 2, 4.3), (-1, 1, -1, 1, 2, 62), (1.8, 4, -5, 5, 46, 66))
 
 # ---------------------------------------------------------------- connectors (drawn by lua/nrack/client/cables.lua)
 # Origin = centre of the port mouth, +X out of the port, built for a nominal port box; Lua scales them to each port.
@@ -962,6 +965,7 @@ def main():
     brush = noise_tex(128, (18, 19, 22), 2.5, brushed=True, seed=15); vtex(brush, 'brush', MATS)   # soft bristle streaks, no static
     vtex(noise_tex(128, (233, 236, 239), 2, seed=3), 'antenna', MATS, vmt='plastic')
     vtex(noise_tex(128, (226, 229, 233), 2, seed=10), 'antenna_base', MATS, vmt='plastic')
+    vtex(noise_tex(128, (74, 78, 84), 3, seed=21), 'ballast', MATS, vmt='plastic')
     vtex(noise_tex(64, (232, 235, 238), 1.5, seed=11), 'wallport_side', MATS, vmt='plastic')
     vtex(wallport_tex(), 'wallport', MATS, raw, vmt='plastic', wrap=False)
     vtex(fiberpoint_tex(), 'fiberpoint', MATS, raw, vmt='plastic', wrap=False)

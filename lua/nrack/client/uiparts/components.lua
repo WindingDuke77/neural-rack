@@ -276,14 +276,20 @@ function UI.StatStrip(parent, o)
         local n = #o.items
         if n == 0 then return end
         local cw = w / n
+        -- one size for every value in the strip: the largest that fits them all (mixed sizes looked broken)
+        local font
+        for _, f in ipairs({ fv, UI.Font("head", 500), UI.Font("sub", 500) }) do
+            font = f
+            surface.SetFont(f)
+            local fits = true
+            for _, it in ipairs(o.items) do if surface.GetTextSize(it.value or "") > cw - S(28) then fits = false break end end
+            if fits then break end
+        end
         for i, it in ipairs(o.items) do
             local x = (i - 1) * cw + (i > 1 and S(24) or 0)
             if i > 1 then surface.SetDrawColor(C.divider) surface.DrawRect((i - 1) * cw, 0, 1, h) end
             local col = (it.level and it.level ~= "") and UI.KindColor(it.level) or C.text
-            local font = fv
-            surface.SetFont(fv)
-            if surface.GetTextSize(it.value or "") > cw - S(28) then font = UI.Font("sub", 500) end
-            draw.SimpleText(it.value or "", font, x, h * .42, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            draw.SimpleText(UI.FitText(it.value or "", font, cw - S(28)), font, x, h * .42, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
             draw.SimpleText(UI.FitText(it.label or "", fl, cw - S(28)), fl, x, h * .82, C.textDim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         end
     end

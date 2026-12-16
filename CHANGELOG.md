@@ -9,6 +9,8 @@
 - Server builder: fit a part to one slot, every empty slot or all slots at once; slot groups use both columns.
 - New toasts and confirm dialog, sharp icons at every size, and no more shrink-and-grow when a page redraws.
 - Demo rack laid out like a real rack, with the status screen at eye level.
+- The 5G antenna has a dark ballast base and a housing that holds its socket and signal bars; the bars no longer float beside it, and the feed cable runs inside the pole.
+- Stat rows use one font size for every value.
 - The AI server front has eight GPU sleds with fans and intake grilles.
 - Racks and devices that spawn inside a player (a drop next to a wall, a restore where someone stands) let the player walk out instead of flinging them off the map.
 - Fixed: cables of a rack dropped from the inventory not showing until the next cable change; drive lights not lining up with their trays; SFP tags covering port numbers.
