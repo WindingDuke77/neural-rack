@@ -1,0 +1,10 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "nrack/copper"
+	"$surfaceprop" "metal"
+	"$bumpmap" "nrack/body_normal"
+	"$phong" "1"
+	"$phongexponent" "12"
+	"$phongboost" "0.25"
+	"$phongfresnelranges" "[0.2 0.4 0.8]"
+}

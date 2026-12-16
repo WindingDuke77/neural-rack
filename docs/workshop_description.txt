@@ -1,0 +1,19 @@
+[h1]Neural Rack - Content[/h1]
+Models, materials and icons for [b]Neural Rack[/b], the server rack and hosting addon for Garry's Mod (DarkRP and Sandbox).
+
+[b]This item holds only the content.[/b] The addon itself (the Lua) is free on GitHub. Install it on your server and add this item to your server's Workshop collection, so players download the models automatically:
+[url=https://github.com/WindingDuke77/neural-rack]github.com/WindingDuke77/neural-rack[/url]
+
+[h2]What the addon does[/h2]
+[list]
+[*]Build 12U, 24U and 42U racks, and carry servers, switches and gateways into any rack unit
+[*]Cable everything by hand: Cat5e, Cat6A, DAC and fibre, with port and link lights
+[*]Build servers from CPUs, RAM, GPUs, disks, network cards and power supplies
+[*]Host contracts for money; throughput, power and reputation are real limits
+[*]Broadband plans, shared fiber points, 5G failover, outages and broadcast storms
+[*]Hack other racks, or block attacks on yours
+[*]Rack upgrades and VIP perks, an in-game config editor, and SAM, ULX and CAMI support
+[/list]
+
+[h2]Server owners[/h2]
+Set [b]WorkshopContent[/b] in [i]lua/nrack/nrack_config.lua[/i] (or with [i]!nrack config[/i]) to this item's ID.

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural Rack: UI draft</title>
+<meta name="description" content="Clickable HTML draft of every Neural Rack screen for Garry's Mod, scaled the same way the in-game UI will be.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='4' y='2' width='16' height='20' rx='2' fill='%231668e3'/%3E%3Cpath d='M7 8h10M7 12h10M7 16h10' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div class="draftbar">
+  <b>Neural Rack draft</b>
+  <label>Game resolution <select name="res">
+    <option value="">Fit window</option><option>1024x768</option><option>1280x720</option><option>1920x1080</option>
+    <option>2560x1440</option><option>3440x1440</option><option>3840x2160</option></select></label>
+  <label>View <select name="view"><option value="app">Rack app</option><option value="hud">In world</option></select></label>
+  <label>Theme <select name="theme"><option>dark</option><option>light</option></select></label>
+  <label>Accent <select name="accent"><option>blue</option><option>green</option><option>violet</option><option>orange</option></select></label>
+  <label>UI size <input type="range" name="scale" min="80" max="130" step="5" value="100"><span>100%</span></label>
+  <a href="components.html">Components</a>
+</div>
+<div class="stage"><div class="screen"></div></div>
+<script src="kit.js"></script>
+<script src="app.js"></script>
+<script src="pages-network.js"></script>
+<script src="pages-ops.js"></script>
+<script src="pages-build.js"></script>
+<script src="pages-admin.js"></script>
+<script src="hud.js"></script>
+</body>
+</html>

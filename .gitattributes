@@ -1,0 +1,10 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+*.vtf binary
+*.mdl binary
+*.vvd binary
+*.vtx binary
+*.phy binary
+*.png binary
+*.jpg binary
+*.ttf binary
